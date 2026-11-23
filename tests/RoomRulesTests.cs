@@ -68,6 +68,25 @@ public static class RoomRulesTests
         run(on,new[]{hidden});Check(!hidden.Ready&&hidden.Status==hidden.Blocked,"Hidden or locked text keeps its drawing reason");
         Check(run(on,new[]{hidden}).Count==run(on,new[]{hidden}).Count,"Matching the same scan twice gives the same rows");
     }
+    // A split part keeps its ID once placed: Excel row order must not move names between parts.
+    static void SplitIds()
+    {
+        var before=RoomCatalog.Build(new[]{new RoomEntry{Id="402",OldName="402",NewName="Kho dịch truyền",ExcelRow=5},new RoomEntry{Id="402",OldName="402",NewName="Kho huyết thanh",ExcelRow=6}});
+        var placed=new RoomTag{Id="402-1",Parent="402",OldName="402",NewName="Kho dịch truyền"};
+        string reason;
+        Check(before.Resolve(placed,out reason).NewName=="Kho dịch truyền"&&reason==null,"A placed split part finds its Excel row");
+        var reordered=RoomCatalog.Build(new[]{new RoomEntry{Id="402",OldName="402",NewName="Kho huyết thanh",ExcelRow=5},new RoomEntry{Id="402",OldName="402",NewName="Kho dịch truyền",ExcelRow=6}});
+        Check(reordered.Find("402-1").NewName=="Kho huyết thanh"&&reordered.Resolve(placed,out reason).NewName=="Kho dịch truyền","After the Excel rows swap, 402-1 still follows its own new name, not the row order");
+        var renamed=RoomCatalog.Build(new[]{new RoomEntry{Id="402",OldName="402",NewName="Kho thuốc",ExcelRow=5},new RoomEntry{Id="402",OldName="402",NewName="Kho huyết thanh",ExcelRow=6}});
+        Check(renamed.Resolve(placed,out reason)==null&&reason.Contains("402"),"A renamed split part is reported instead of guessed");
+        var legacy=new RoomTag{Id="402-2",OldName="402",NewName="Kho huyết thanh"};
+        Check(reordered.Resolve(legacy,out reason).NewName=="Kho huyết thanh","A 2.0.2.7 tag without Parent is matched through its -n ID");
+        var own=RoomCatalog.Build(new[]{new RoomEntry{Id="402A",OldName="402",NewName="Kho dịch truyền"},new RoomEntry{Id="402B",OldName="402",NewName="Kho huyết thanh"}});
+        Check(own.Find("402A").SplitOf=="402"&&own.Find("402B").Status==RoomCatalog.StatusSplit&&own.Ambiguous.Count==0,"Own ID column (402A, 402B) with one old name is a split with stable IDs");
+        var twoNames=RoomCatalog.Build(new[]{new RoomEntry{Id="X1",OldName="402",NewName="Kho"},new RoomEntry{Id="X2",OldName="402",NewName="Kho"}});
+        Check(twoNames.Find("X1").SplitOf==null,"Two IDs with the same old and new name are not taken as a split");
+        Check(RoomCatalog.ParentOf("402-1",RoomCatalog.StatusSplit)=="402"&&RoomCatalog.ParentOf("468B.1",RoomCatalog.StatusRename)=="468B.1"&&RoomCatalog.ParentOf("A-WC",RoomCatalog.StatusSplit)=="A-WC","Older split parts get MA_GOC 402 from 402-1; other IDs keep themselves");
+    }
     static void Search()
     {
         Check(RoomSearch.Fold("  Phòng  ĐIỀU   Trị ")=="phong dieu tri","Search folds accents, đ and case");
@@ -98,11 +117,11 @@ public static class RoomRulesTests
         var hits=new[]{new RoomNameMatch{Text="  PHÒNG  KHÁM "},new RoomNameMatch{Text="Kho"},
             new RoomNameMatch{Text="Trực"},new RoomNameMatch{Text="trực"},new RoomNameMatch{Text="Đã gắn"},
             new RoomNameMatch{Text="X",Tag="e"},new RoomNameMatch{Text="Phong kham"}};
-        var match=RoomNameMatcher.Match(hits,rows,true);
+        var match=RoomNameMatcher.Match(hits,rows,true);var kho=match.Single(x=>x.Text=="Kho");Check(kho.Splits!=null&&kho.Splits.Count==2&&kho.Splits.Select(x=>x.Id).SequenceEqual(new[]{"b","c"}),"Own ID column: two IDs for one old name with different new names are a split");kho.Ready=false;
         Check(match.Count(x=>x.Ready)==1&&match[0].Entry.Id=="a","Only unique unlinked matches qualify; accents remain significant");
         Check(match.Last().Entry.Id=="f"&&match.Last().Status.Contains("Chưa tìm thấy"),"Unplaced Excel rooms remain visible in the review");
         Check(!RoomNameMatcher.SingleLineSafe("A\nB")&&!RoomNameMatcher.SingleLineSafe("%%d"),"Single line labels reject paragraph and CAD control syntax");
-        BlockLabels();Search();
+        BlockLabels();Search();SplitIds();
         return 0;
     }catch(Exception e){Console.Error.WriteLine(e);return 1;}}
 }

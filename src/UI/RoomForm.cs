@@ -23,7 +23,7 @@ namespace MedGas2024.UI
             radius=new NumericUpDown{Minimum=0,Maximum=5,DecimalPlaces=2,Increment=.1M,Value=.6M,Width=60},
             color=new NumericUpDown{Minimum=1,Maximum=255,Value=158,Width=60},reviewColor=new NumericUpDown{Minimum=1,Maximum=255,Value=1,Width=60};
         readonly CheckBox showNew=new CheckBox{Text="Hiển thị tên mới",AutoSize=true},upper=new CheckBox{Text="CHỮ HOA",AutoSize=true,Checked=true},
-            replace=new CheckBox{Text="Gộp chữ cũ ngoài block vào block mới",AutoSize=true,Checked=true},mask=new CheckBox{Text="Wipeout",AutoSize=true};
+            replace=new CheckBox{Text="Gộp chữ cũ ngoài block vào block mới",AutoSize=true,Checked=true},mask=new CheckBox{Text="Wipeout",AutoSize=true},plate=new CheckBox{Text="Show plate",AutoSize=true};
         readonly DataGridView grid=new DataGridView{Dock=DockStyle.Fill,ReadOnly=true,AutoGenerateColumns=false,AllowUserToAddRows=false,AllowUserToDeleteRows=false,RowHeadersVisible=false,SelectionMode=DataGridViewSelectionMode.FullRowSelect,MultiSelect=false};
         readonly Label state=new Label{Dock=DockStyle.Fill,AutoEllipsis=true},count=new Label{AutoSize=true,Margin=new Padding(8,7,0,0)};
         RoomWorkbook book;RoomCatalog catalog;bool loading;
@@ -38,7 +38,7 @@ namespace MedGas2024.UI
             Action<RoomCatalog,bool,string,RoomLabelStyle,RoomSettings> scan,RoomSettings remembered=null,Action<RoomSettings> store=null)
         {
             UiTheme.Attach(this);settings=remembered??new RoomSettings();save=store;
-            Text="Mr.T Tên phòng | 2.0.2.7";Font=UiStyle.Body();Size=new Size(1240,840);
+            Text="Mr.T Tên phòng | 2.0.2.8";Font=UiStyle.Body();Size=new Size(1240,840);
             MinimumSize=new Size(1000,720);StartPosition=FormStartPosition.CenterParent;
             var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(12),ColumnCount=1,RowCount=9};
             foreach(int pixels in new[]{36,39,80,-1,46,74,46,46,46})
@@ -61,7 +61,7 @@ namespace MedGas2024.UI
             var look=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=true,AutoScroll=true};
             frame.Items.AddRange(RoomLabelStyle.Frames);frame.SelectedIndex=0;
             Field(look,"Text height",height);Field(look,"Max lines",lines);Field(look,"Width factor",factor);Field(look,"Fixed width",width);look.Controls.Add(upper);
-            Field(look,"Frame",frame);Field(look,"Padding",pad);Field(look,"Corner radius",radius);look.Controls.Add(mask);Field(look,"Color",color);Field(look,"Review color",reviewColor);look.Controls.Add(replace);
+            Field(look,"Frame",frame);Field(look,"Padding",pad);Field(look,"Corner radius",radius);look.Controls.Add(mask);look.Controls.Add(plate);Field(look,"Color",color);Field(look,"Review color",reviewColor);look.Controls.Add(replace);
             root.Controls.Add(look,0,5);
             var options=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoScroll=true};
             Field(options,"Tìm trong danh sách Excel",search);options.Controls.Add(count);options.Controls.Add(showNew);root.Controls.Add(options,0,6);
@@ -73,6 +73,7 @@ namespace MedGas2024.UI
             tips.SetToolTip(factor,"Width factor: độ rộng chữ (1 = bình thường, 0.8 = hẹp hơn) để tên dài gọn mà không giảm Text height.");
             tips.SetToolTip(width,"Fixed width: độ rộng cột MTEXT cố định; 0 = tự tính theo Max lines.");
             tips.SetToolTip(pad,"Padding: khoảng cách chữ tới khung, tính bằng bội số Text height.");tips.SetToolTip(radius,"Corner radius: bán kính bo góc khung, bội số Text height.");
+            tips.SetToolTip(plate,"Show plate: thêm một dòng nhỏ ghi tên cũ đúng như thẻ nhôm trên tường (TEN_CU) dưới tên mới, khi hai tên khác nhau.");
             tips.SetToolTip(mask,"Wipeout: vùng che nền đúng theo khung, che chữ cũ và nét bên dưới.");
             tips.SetToolTip(reviewColor,"Màu chỉ số AutoCAD cho phòng cần kiểm tra: tách phòng gán theo vị trí, tách xếp chồng, mã trùng nhiều vị trí. Lý do ghi ở thuộc tính GHI_CHU.");
             tips.SetToolTip(frame,"Khung là polyline kín cùng layer tên phòng mới, gom nhóm với block và tự vẽ lại khi đổi tên.");
@@ -106,7 +107,7 @@ namespace MedGas2024.UI
             {
                 return new RoomLabelStyle{Layer=targetLayer.Value,Style=targetStyle.Value,Height=(double)height.Value,Width=(double)width.Value,Upper=upper.Checked,
                     Mask=mask.Checked,Frame=(string)frame.SelectedItem,Pad=(double)pad.Value,Radius=(double)radius.Value,ReplaceOld=replace.Checked,Color=(int)color.Value,ReviewColor=(int)reviewColor.Value,
-                    MaxLines=(int)lines.Value,WidthFactor=(double)factor.Value,LayoutDecided=true}.Valid();
+                    MaxLines=(int)lines.Value,WidthFactor=(double)factor.Value,LayoutDecided=true,ShowPlate=plate.Checked}.Valid();
             }
         }
         // Puts the remembered values back: label look, layers, Excel file, sheet, columns, then loads the list.
@@ -115,7 +116,7 @@ namespace MedGas2024.UI
             var s=settings.Label==null?new RoomLabelStyle():settings.Label.Valid();
             Func<double,decimal,decimal,decimal> clamp=(v,min,max)=>Math.Max(min,Math.Min(max,(decimal)v));
             height.Value=clamp(s.Height,height.Minimum,height.Maximum);width.Value=clamp(s.Width,width.Minimum,width.Maximum);
-            pad.Value=clamp(s.Pad,pad.Minimum,pad.Maximum);radius.Value=clamp(s.Radius,radius.Minimum,radius.Maximum);color.Value=s.Color;reviewColor.Value=s.ReviewColor;lines.Value=s.MaxLines;factor.Value=clamp(s.WidthFactor,factor.Minimum,factor.Maximum);
+            pad.Value=clamp(s.Pad,pad.Minimum,pad.Maximum);radius.Value=clamp(s.Radius,radius.Minimum,radius.Maximum);color.Value=s.Color;reviewColor.Value=s.ReviewColor;lines.Value=s.MaxLines;plate.Checked=s.ShowPlate;factor.Value=clamp(s.WidthFactor,factor.Minimum,factor.Maximum);
             upper.Checked=s.Upper;mask.Checked=s.Mask;replace.Checked=s.ReplaceOld;frame.SelectedItem=s.Frame;showNew.Checked=settings.ShowNew;
             targetStyle.Choose(s.Style);targetLayer.Choose(s.Layer);
             if(!String.IsNullOrEmpty(settings.SourceLayer))sourceLayer.Choose(settings.SourceLayer);

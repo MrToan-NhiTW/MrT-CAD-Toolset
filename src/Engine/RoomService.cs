@@ -74,7 +74,8 @@ namespace MedGas2024.Engine
             var plan=new RoomPlan{NewMode=newMode};using(var tr=db.TransactionManager.StartOpenCloseTransaction()){
                 var blocks=(BlockTable)tr.GetObject(db.BlockTableId,OpenMode.ForRead);foreach(ObjectId bid in blocks){var space=(BlockTableRecord)tr.GetObject(bid,OpenMode.ForRead);if(!space.IsLayout||space.IsFromExternalReference||space.IsFromOverlayReference)continue;
                     foreach(var m in ManagedCandidates(space,tr)){var id=m.ObjectId;var json=Read(m,tr);if(json==null)continue;var c=new RoomChange{Id=id,Current=RoomText(m),Space=space.Name,ExpectedTag=json};plan.Rows.Add(c);
-                        try{var tag=RoomTag.Parse(json);c.RoomId=tag.Id;var source=catalog==null?new RoomEntry{Id=tag.Id,OldName=tag.OldName,NewName=tag.NewName}:catalog.Find(tag.Id);c.Source=source;string reason;
+                        try{var tag=RoomTag.Parse(json);c.RoomId=tag.Id;string resolveReason=null;var source=catalog==null?new RoomEntry{Id=tag.Id,OldName=tag.OldName,NewName=tag.NewName}:catalog.Resolve(tag,out resolveReason);c.Source=source;string reason;
+                            if(resolveReason!=null){c.Reason=resolveReason;continue;}
                             if(!RoomRules.CanUpdate(tag,c.Current,source,newMode,out reason)){c.Reason=reason;continue;}if(OwnerLocked(m,tr)||((LayerTableRecord)tr.GetObject(m.LayerId,OpenMode.ForRead)).IsLocked){c.Reason="Layer đang khóa.";continue;}c.After=RoomRules.Display(source,newMode,tag.Upper);if(!WritableRoomText(m,c.After)){c.Reason="Chữ có field, định dạng hoặc ký tự cần kiểm tra.";continue;}c.Ready=true;c.Reason=RoomLayout.Plain(c.Current)==RoomLayout.Plain(c.After)?"Đã đúng; sẽ cập nhật dữ liệu nếu cần.":"Sẵn sàng";
                         }catch(Exception ex){c.Reason="Dữ liệu phòng không hợp lệ: "+ex.Message;}
                     }

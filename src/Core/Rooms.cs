@@ -30,6 +30,10 @@ namespace MedGas2024.Core
         [DataMember(EmitDefaultValue=false)] public bool LayoutSet,ReviewSet,Review;
         [DataMember(EmitDefaultValue=false)] public int MaxLines;
         [DataMember(EmitDefaultValue=false)] public double WidthFactor,FixedWidth;
+        // 2.0.2.8: parent room code (the old room a split part comes from; MA_GOC) and whether the
+        // old name of the wall plate (TEN_CU) is shown under the new name.
+        [DataMember(EmitDefaultValue=false)] public string Parent;
+        [DataMember(EmitDefaultValue=false)] public bool ShowPlate;
         public string Serialize(){using(var s=new MemoryStream()){new DataContractJsonSerializer(typeof(RoomTag)).WriteObject(s,this);return Encoding.UTF8.GetString(s.ToArray());}}
         public static RoomTag Parse(string json){if(json==null||json.Length>100000)throw new ArgumentException("Dữ liệu tên phòng quá dài.");using(var s=new MemoryStream(Encoding.UTF8.GetBytes(json))){var v=(RoomTag)new DataContractJsonSerializer(typeof(RoomTag)).ReadObject(s);if(v==null||v.Schema!=1||String.IsNullOrEmpty(v.Id))throw new ArgumentException("Dữ liệu tên phòng không hợp lệ.");return v;}}
     }
@@ -105,6 +109,14 @@ namespace MedGas2024.Core
                 foreach(var r in rows){c.BlockedNames.Add(MatchName(r.OldName));c.Conflict(r.OldName,rows.Select(x=>x.NewName).ToArray());}
                 c.Problems.Add("ID trùng có nội dung khác: "+id+" (dòng "+String.Join(", ",rows.Select(r=>r.ExcelRow))+").");
             }
+            // With an own ID column (402A, 402B…) a split is several IDs sharing one old name and
+            // giving different new names: mark them as parts of that old room.
+            foreach(var g in c.Unique.Values.Where(r=>r.SplitOf==null&&r.NewName.Length>0).GroupBy(r=>MatchName(r.OldName),StringComparer.OrdinalIgnoreCase).Where(g=>g.Count()>1).ToList())
+            {
+                if(g.Select(r=>MatchName(r.NewName)).Distinct(StringComparer.CurrentCultureIgnoreCase).Count()!=g.Count())continue;
+                foreach(var r in g){r.SplitOf=g.Key;r.Status=StatusSplit;}
+                c.Problems.Add("Tách phòng "+g.Key+" theo cột ID: "+String.Join(" | ",g.Select(r=>r.Id+" → "+r.NewName))+".");
+            }
             var merged=c.Unique.Values.Where(r=>r.SplitOf==null&&r.NewName.Length>0).GroupBy(r=>r.NewName,StringComparer.CurrentCultureIgnoreCase)
                 .Where(g=>g.Select(r=>MatchName(r.OldName)).Distinct(StringComparer.OrdinalIgnoreCase).Count()>1).SelectMany(g=>g);
             var mergedSet=new HashSet<RoomEntry>(merged);
@@ -114,6 +126,33 @@ namespace MedGas2024.Core
             return c;
         }
         public RoomEntry Find(string id){RoomEntry row;return Unique.TryGetValue(Key(id),out row)?row:null;}
+        // Parent room code for blocks placed before MA_GOC existed: a split part "402-1" comes from 402.
+        public static string ParentOf(string id,string status)
+        {
+            id=id??"";int dash=id.LastIndexOf('-');int n;
+            if(status==StatusSplit&&dash>0&&Int32.TryParse(id.Substring(dash+1),out n))return id.Substring(0,dash);
+            return id;
+        }
+        // The Excel row for a placed room. For a part of a split room the ID (402-1) is fixed once placed,
+        // so the row is matched by the room's new name among the parts of the same old room, not by row
+        // order; when that is not certain, null with a reason.
+        public RoomEntry Resolve(RoomTag tag,out string reason)
+        {
+            reason=null;var byId=Find(tag.Id);
+            string parent=!String.IsNullOrEmpty(tag.Parent)?tag.Parent:byId!=null&&byId.SplitOf!=null?byId.SplitOf:null;
+            if(parent==null&&byId==null)
+            {
+                var dash=(tag.Id??"").LastIndexOf('-');
+                if(dash>0&&Unique.Values.Any(r=>r.SplitOf==tag.Id.Substring(0,dash)))parent=tag.Id.Substring(0,dash);
+            }
+            if(parent==null)return byId;
+            var parts=Unique.Values.Where(r=>String.Equals(r.SplitOf,parent,StringComparison.OrdinalIgnoreCase)).ToList();
+            if(parts.Count==0)return byId;
+            var named=parts.Where(r=>String.Equals(MatchName(r.NewName),MatchName(tag.NewName),StringComparison.CurrentCultureIgnoreCase)).ToList();
+            if(named.Count==1)return named[0];
+            reason="Phòng tách "+parent+": tên mới đang gắn («"+tag.NewName+"») không còn khớp duy nhất một dòng Excel — sửa trong Quản lý phòng hoặc gắn lại.";
+            return null;
+        }
     }
     public static class RoomRules
     {
@@ -153,6 +192,8 @@ namespace MedGas2024.Core
         [DataMember] public int Color=158,ReviewColor=1;
         // 2.0.2.7: wrap to at most MaxLines lines (0 = one line) unless Width (Fixed width) is set; WidthFactor squeezes letters.
         [DataMember] public int MaxLines=3;[DataMember] public double WidthFactor=1;[DataMember] public bool LayoutDecided;
+        // Show the old name (wall plate, TEN_CU) in a small line under the new name.
+        [DataMember] public bool ShowPlate;
         public RoomLabelStyle Copy(){return (RoomLabelStyle)MemberwiseClone();}
         // Settings read from an older or edited file may miss values.
         public RoomLabelStyle Valid()

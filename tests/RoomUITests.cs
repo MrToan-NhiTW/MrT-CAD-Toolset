@@ -92,13 +92,23 @@ public static class RoomUITests
             {
                 RoomManagerFile.Export(xlsx,placed);
                 var sheet=RoomWorkbook.Read(xlsx).Sheets[0];
-                Check(sheet.Cell(1,1).Text=="Handle"&&sheet.Cell(2,4).Text=="PHÒNG DUYỆT THUỐC"&&sheet.Rows.Count==3,"Export writes a readable current-state sheet");
+                Check(sheet.Cell(1,1).Text=="Handle"&&sheet.Cell(2,5).Text=="PHÒNG DUYỆT THUỐC"&&sheet.Cell(1,4).Text=="Mã gốc"&&sheet.Rows.Count==3,"Export writes a readable current-state sheet");
                 var back=placed.Select(r=>r.Copy()).ToList();back[1].Name="X";
                 var problems=new List<string>();
                 Check(RoomManagerFile.Import(xlsx,back,problems)==1&&back[1].Name=="KHO CẤP PHÁT LẺ"&&back[1].Changed&&problems.Count==0,"Import matches rows by handle and marks what differs");
             }
             finally{System.IO.File.Delete(xlsx);}
             manager.DialogResult=DialogResult.Cancel;
+        }
+        var info=new RoomInfoData{Kind="Block Mr.T_PHONG",Handle="51271F",Block=new RoomBlockInfo{Handle="51271F",Space="Model",Id="402-1",Parent="402",Name="KHO DỊCH TRUYỀN",OldName="402",NewName="Kho dịch truyền",Status=RoomCatalog.StatusSplit,Note="Tách 402",Layer="Mr.T Tên phòng mới",Height=200,MaxLines=3,WidthFactor=1,Frame=RoomLabelStyle.FrameRounded,Pad=.4,Radius=.4,Mask=true,ShowPlate=true,Checked=false},
+            Tag=new RoomTag{Id="402-1",Parent="402",Original="402",OldName="402",NewName="Kho dịch truyền",LastText="KHO DỊCH TRUYỀN",Source="4ED2B8/511DC1",Status=RoomCatalog.StatusSplit}};
+        using(var card=new RoomInfoForm(info))
+        {
+            card.ShowInTaskbar=false;card.StartPosition=FormStartPosition.Manual;card.Left=-20000;card.Show();Application.DoEvents();
+            var texts=Controls<Label>(card).Select(l=>l.Text).ToList();
+            Check(texts.Contains("KHO DỊCH TRUYỀN")&&texts.Contains("Mã gốc")&&texts.Contains("402")&&texts.Contains("Tên cũ (thẻ trên tường)")&&texts.Any(x=>x.Contains("Cần kiểm tra"))&&texts.Contains(RoomCatalog.StatusSplit),"Room info shows the name, status and review chips and grouped fields");
+            Check(Buttons(card).Any(b=>b.Text.StartsWith("Sửa trong Quản lý phòng")&&b.Enabled&&b.DialogResult==DialogResult.Yes)&&info.Summary().Contains("Mã gốc: 402"),"Room info offers the manager and a copyable summary");
+            card.Close();
         }
         var choices=new RoomReviewChoices();int rebuilt=0;
         var firstRows=new List<RoomReviewRow>{new RoomReviewRow{Handle="1/2",Id="510",Current="510",NewName="610",Status="Chữ trong block dùng chung — bật «Tạo nhãn riêng» để áp dụng"},

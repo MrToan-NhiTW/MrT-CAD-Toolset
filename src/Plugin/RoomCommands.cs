@@ -36,34 +36,18 @@ namespace MedGas2024.Plugin
         }
         static void InspectRoomTag(Document doc)
         {
-            var pick=doc.Editor.GetNestedEntity("\nChọn tên phòng (chữ hoặc block Mr.T_PHONG) để xem ID: ");
+            var pick=doc.Editor.GetNestedEntity("\nChọn tên phòng (chữ hoặc block Mr.T_PHONG) để xem thông tin: ");
             if(pick.Status!=PromptStatus.OK)return;
-            var id=pick.ObjectId;var tag=RoomService.ReadTag(doc.Database,id);
-            var attributes=new List<string>();
-            using(var tr=doc.Database.TransactionManager.StartOpenCloseTransaction())
+            var info=RoomService.DescribeRoom(doc.Database,pick.ObjectId,pick.GetContainers());
+            if(info==null)return;
+            using(var dialog=new RoomInfoForm(info))
             {
-                // A pick on the frame-less block body or on an invisible attribute: use the insert's name attribute.
-                var containers=pick.GetContainers();
-                var insert=(tr.GetObject(id,OpenMode.ForRead) as AttributeReference)!=null?tr.GetObject(tr.GetObject(id,OpenMode.ForRead).OwnerId,OpenMode.ForRead) as BlockReference:
-                    containers.Length>0?tr.GetObject(containers[containers.Length-1],OpenMode.ForRead) as BlockReference:null;
-                if(insert!=null)
-                    foreach(ObjectId aid in insert.AttributeCollection)
-                    {
-                        var ar=tr.GetObject(aid,OpenMode.ForRead) as AttributeReference;if(ar==null)continue;
-                        attributes.Add(ar.Tag+": "+(ar.IsMTextAttribute?ar.MTextAttribute.Text:ar.TextString));
-                        if(tag==null&&ar.Tag==RoomService.TagName){tag=RoomService.ReadTag(doc.Database,aid);id=aid;}
-                    }
+                if(AcApp.ShowModalDialog(dialog)==System.Windows.Forms.DialogResult.Yes&&info.Block!=null)
+                    ManageRoomBlocks(doc,null,info.Block.Handle);
             }
-            string detail=tag==null?"Đối tượng chưa có ID phòng Mr.T.":
-                "ID: "+tag.Id+"\nTên gốc khi gắn: "+tag.Original+"\nTên cũ trong danh sách: "+tag.OldName+
-                "\nTên mới: "+tag.NewName+"\nChữ lần cuối công cụ đã ghi: "+tag.LastText+
-                (String.IsNullOrEmpty(tag.Status)?"":"\nTrạng thái: "+tag.Status)+
-                (String.IsNullOrEmpty(tag.Source)?"":"\nĐặt cho chữ cũ trong block: "+tag.Source)+
-                (attributes.Count>0?"\n\nThuộc tính block:\n"+String.Join("\n",attributes):"");
-            System.Windows.Forms.MessageBox.Show(detail,"Thông tin phòng · "+id.Handle);
         }
         // Room manager: edit placed Mr.T_PHONG blocks; Retry zooms to a room and reopens with the edits kept.
-        static void ManageRoomBlocks(Document doc,System.Windows.Forms.IWin32Window owner)
+        static void ManageRoomBlocks(Document doc,System.Windows.Forms.IWin32Window owner,string query=null)
         {
             var fromDrawing=RoomService.ListRoomBlocks(doc.Database);
             if(fromDrawing.Count==0){System.Windows.Forms.MessageBox.Show("Bản vẽ chưa có block "+RoomService.RoomBlockName+". Hãy rà soát layer và gắn trước.","Mr.T quản lý phòng");return;}
@@ -73,6 +57,7 @@ namespace MedGas2024.Plugin
             {
                 using(var manager=new RoomManagerForm(rows,fromDrawing,note))
                 {
+                    if(query!=null){manager.Query=query;query=null;}
                     var answer=AcApp.ShowModalDialog(manager);rows=manager.Rows;
                     if(answer==System.Windows.Forms.DialogResult.Retry&&manager.ZoomHandle!=null)
                     {

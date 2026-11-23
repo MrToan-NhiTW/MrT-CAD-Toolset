@@ -356,7 +356,39 @@ public static class RoomNativeRuntime
             var tag=RoomService.ReadTag(db,b.AttributeCollection.Cast<ObjectId>().Single(id=>((AttributeReference)tr.GetObject(id,OpenMode.ForRead)).Tag==RoomService.TagName));
             Check(tag.Frame!=decoy.Handle.ToString()&&tag.Wipeout!=decoy.Handle.ToString()&&RoomService.ListRoomBlocks(db).Single(x=>x.Id=="605").Mask,"A new frame and wipeout are created and grouped with the block");
         }
-        output.Add("PASS: room blocks — new layer, height/width, upper case, frame+group, replace old text, split, rerun, switch, wipeout, manager edits.");
+        // 2.0.2.8: MA_GOC, plate line, stable split parts.
+        using(var tr=db.TransactionManager.StartOpenCloseTransaction())
+        {
+            var parts=RoomBlocks(tr,db).Where(x=>Attributes(tr,x)[RoomService.TagId].StartsWith("602-")).ToList();
+            Check(parts.Count==2&&parts.All(x=>Attributes(tr,x)[RoomService.TagParent]=="602"&&Attributes(tr,x)[RoomService.TagOld]=="602"),"Split parts carry MA_GOC 602 and keep the plate name 602 in TEN_CU");
+        }
+        var swapped=RoomCatalog.Build(new[]{new RoomEntry{Id="602",OldName="602",NewName="Kho huyết thanh",ExcelRow=3},new RoomEntry{Id="602",OldName="602",NewName="Kho dịch truyền",ExcelRow=4}});
+        var keep=RoomService.Inspect(db,swapped,true).Rows.Where(x=>(x.RoomId??"").StartsWith("602-")).ToList();
+        Check(keep.Count==2&&keep.All(x=>x.Ready&&x.Source.NewName==RoomService.ReadTag(db,x.Id).NewName)&&keep.Select(x=>x.Source.NewName).Distinct().Count()==2,"Swapping the Excel rows of a split room changes no name: parts are matched by their new name");
+        var p601=RoomService.ListRoomBlocks(db).Single(x=>x.Id=="601").Copy();p601.ShowPlate=true;p601.Name="PHÒNG HỌP GIAO BAN";
+        // Remove MA_GOC from this insert to stand for a block made before 2.0.2.8.
+        using(var tr=db.TransactionManager.StartTransaction())
+        {
+            var b=RoomBlocks(tr,db).Single(x=>Attributes(tr,x)[RoomService.TagId]=="601");
+            foreach(ObjectId aid in b.AttributeCollection){var ar=(AttributeReference)tr.GetObject(aid,OpenMode.ForWrite);if(ar.Tag==RoomService.TagParent)ar.Erase();}
+            tr.Commit();
+        }
+        Check(!RoomService.ListRoomBlocks(db).Single(x=>x.Id=="601").ShowPlate,"Plate line is off by default");
+        RoomService.SaveRoomBlocks(db,new[]{p601},158,1);
+        using(var tr=db.TransactionManager.StartOpenCloseTransaction())
+        {
+            var b=RoomBlocks(tr,db).Single(x=>Attributes(tr,x)[RoomService.TagId]=="601");
+            var plate=b.AttributeCollection.Cast<ObjectId>().Select(id=>(AttributeReference)tr.GetObject(id,OpenMode.ForRead)).Single(x=>x.Tag==RoomService.TagOld);
+            var name=b.AttributeCollection.Cast<ObjectId>().Select(id=>(AttributeReference)tr.GetObject(id,OpenMode.ForRead)).Single(x=>x.Tag==RoomService.TagName);
+            Check(Attributes(tr,b).ContainsKey(RoomService.TagParent)&&Attributes(tr,b)[RoomService.TagParent]=="601","A block missing MA_GOC gets it back when saved");
+            Check(!plate.Invisible&&plate.TextString=="601"&&Math.Abs(plate.Height-name.MTextAttribute.TextHeight*0.7)<1e-6&&plate.AlignmentPoint.Y<name.MTextAttribute.Location.Y,"Show plate puts the old name 601 small under the new name");
+            var tag=RoomService.ReadTag(db,name.ObjectId);
+            var frame=(Polyline)tr.GetObject(db.GetObjectId(false,new Handle(Convert.ToInt64(tag.Frame,16)),0),OpenMode.ForRead);
+            Check(frame.GeometricExtents.MinPoint.Y<plate.AlignmentPoint.Y-plate.Height*0.9,"The frame grows to include the plate line with room below it");
+            try{var pe=plate.GeometricExtents;Check(pe.MinPoint.Y>frame.GeometricExtents.MinPoint.Y&&pe.MinPoint.X>frame.GeometricExtents.MinPoint.X&&pe.MaxPoint.X<frame.GeometricExtents.MaxPoint.X,"The plate text lies fully inside the frame");}
+            catch(Autodesk.AutoCAD.Runtime.Exception){}
+        }
+        output.Add("PASS: room blocks — new layer, height/width, upper case, frame+group, replace old text, split, rerun, switch, wipeout, manager edits, MA_GOC, plate line, stable split parts.");
     }
     // UNDO check on the active drawing: FIX builds a block with 515, APPLY labels it in its
     // own command, the script runs UNDO 1, CHECK expects the block kept and the label gone.

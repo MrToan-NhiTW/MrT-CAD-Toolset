@@ -14,7 +14,7 @@ namespace MedGas2024.Engine
     public static partial class RoomService
     {
         public const string RoomBlockName="Mr.T_PHONG";
-        public const string TagName="TEN_PHONG",TagId="MA_PHONG",TagOld="TEN_CU",TagNew="TEN_MOI",TagStatus="TRANG_THAI",TagNote="GHI_CHU";
+        public const string TagName="TEN_PHONG",TagId="MA_PHONG",TagOld="TEN_CU",TagNew="TEN_MOI",TagStatus="TRANG_THAI",TagNote="GHI_CHU",TagParent="MA_GOC";
 
         static ObjectId EnsureRoomBlock(Database db,Transaction tr,ObjectId styleId)
         {
@@ -25,6 +25,8 @@ namespace MedGas2024.Engine
                 var tags=existing.Cast<ObjectId>().Select(id=>tr.GetObject(id,OpenMode.ForRead) as AttributeDefinition).Where(a=>a!=null).Select(a=>a.Tag).ToList();
                 if(!tags.Contains(TagName)||!tags.Contains(TagId))
                     throw new InvalidOperationException("Bản vẽ đã có block "+RoomBlockName+" nhưng thiếu thuộc tính "+TagName+"/"+TagId+". Đổi tên block đó rồi chạy lại.");
+                // Blocks made before 2.0.2.8 lack MA_GOC: add the definition (existing inserts get it when saved).
+                if(!tags.Contains(TagParent)){existing.UpgradeOpen();AddField(db,tr,existing,TagParent,"Mã phòng gốc (thẻ cũ)",-5.2,styleId);}
                 return existing.ObjectId;
             }
             table.UpgradeOpen();
@@ -40,13 +42,72 @@ namespace MedGas2024.Engine
             }
             name.UpdateMTextAttributeDefinition();
             int row=0;
-            foreach(var field in new[]{new[]{TagId,"Mã phòng (ID)"},new[]{TagOld,"Tên cũ"},new[]{TagNew,"Tên mới (Excel)"},new[]{TagStatus,"Trạng thái"},new[]{TagNote,"Ghi chú"}})
-            {
-                var a=new AttributeDefinition{Tag=field[0],Prompt=field[1],TextString="",Invisible=true,Height=0.5,Position=new Point3d(0,-1.2-0.8*row++,0),TextStyleId=styleId,LockPositionInBlock=true};
-                a.SetDatabaseDefaults(db);a.Layer="0";a.TextStyleId=styleId;a.Invisible=true;
-                def.AppendEntity(a);tr.AddNewlyCreatedDBObject(a,true);
-            }
+            foreach(var field in new[]{new[]{TagId,"Mã phòng (ID)"},new[]{TagParent,"Mã phòng gốc (thẻ cũ)"},new[]{TagOld,"Tên cũ (thẻ trên tường)"},new[]{TagNew,"Tên mới (Excel)"},new[]{TagStatus,"Trạng thái"},new[]{TagNote,"Ghi chú"}})
+                AddField(db,tr,def,field[0],field[1],-1.2-0.8*row++,styleId);
             return def.ObjectId;
+        }
+        static void AddField(Database db,Transaction tr,BlockTableRecord def,string tag,string prompt,double y,ObjectId styleId)
+        {
+            var a=new AttributeDefinition{Tag=tag,Prompt=prompt,TextString="",Invisible=true,Height=0.5,Position=new Point3d(0,y,0),TextStyleId=styleId,LockPositionInBlock=true};
+            a.SetDatabaseDefaults(db);a.Layer="0";a.TextStyleId=styleId;a.Invisible=true;
+            def.AppendEntity(a);tr.AddNewlyCreatedDBObject(a,true);
+        }
+        // Gives an insert the attributes its definition gained later (MA_GOC on pre-2.0.2.8 blocks).
+        static void EnsureFields(Transaction tr,BlockReference br,Dictionary<string,string> values)
+        {
+            var have=new HashSet<string>(br.AttributeCollection.Cast<ObjectId>().Select(id=>((AttributeReference)tr.GetObject(id,OpenMode.ForRead)).Tag),StringComparer.OrdinalIgnoreCase);
+            var def=(BlockTableRecord)tr.GetObject(br.BlockTableRecord,OpenMode.ForRead);
+            foreach(ObjectId id in def)
+            {
+                var ad=tr.GetObject(id,OpenMode.ForRead) as AttributeDefinition;if(ad==null||ad.Constant||have.Contains(ad.Tag))continue;
+                if(!br.IsWriteEnabled)br.UpgradeOpen();
+                var ar=new AttributeReference();ar.SetAttributeFromBlock(ad,br.BlockTransform);ar.LayerId=br.LayerId;ar.Color=br.Color;
+                string value;if(values!=null&&values.TryGetValue(ad.Tag,out value))ar.TextString=value??"";
+                br.AttributeCollection.AppendAttribute(ar);tr.AddNewlyCreatedDBObject(ar,true);
+            }
+        }
+        static AttributeReference Field(Transaction tr,BlockReference br,string tag)
+        {
+            foreach(ObjectId id in br.AttributeCollection){var ar=tr.GetObject(id,OpenMode.ForRead) as AttributeReference;if(ar!=null&&ar.Tag==tag)return ar;}
+            return null;
+        }
+        // The plate line: TEN_CU (old name on the wall plate) in a small line under the new name,
+        // shown only when asked and when it differs from the name itself.
+        static void LayoutPlate(Database db,Transaction tr,BlockReference br,AttributeReference name,RoomTag tag)
+        {
+            var plate=Field(tr,br,TagOld);if(plate==null)return;
+            plate.UpgradeOpen();
+            bool show=tag.ShowPlate&&!String.IsNullOrWhiteSpace(plate.TextString)&&
+                !String.Equals(RoomLayout.Plain(plate.TextString),RoomLayout.Plain(RoomText(name)),StringComparison.CurrentCultureIgnoreCase);
+            if(!show){if(!plate.Invisible)plate.Invisible=true;return;}
+            Point3d center;Vector3d direction,normal;double height;
+            using(var m=name.MTextAttribute){center=m.Location;direction=m.Direction;normal=m.Normal;height=m.TextHeight;}
+            var local=RoomFrame(center,direction,normal);
+            var box=NameBox(name,local);double small=height*PlateScale;
+            var at=new Point3d((box.MinPoint.X+box.MaxPoint.X)/2,box.MinPoint.Y-small*1.0,0).TransformBy(local);
+            var ocs=direction.TransformBy(Matrix3d.WorldToPlane(normal));
+            plate.Invisible=false;plate.TextStyleId=name.TextStyleId;plate.Height=small;plate.Normal=normal;plate.Rotation=Math.Atan2(ocs.Y,ocs.X);
+            plate.HorizontalMode=TextHorizontalMode.TextCenter;plate.VerticalMode=TextVerticalMode.TextVerticalMid;plate.AlignmentPoint=at;plate.AdjustAlignment(db);
+        }
+        const double PlateScale=0.7;
+        // Box of the name plus the plate line when it is shown, in label-local coordinates.
+        static Extents2d LabelBox(Database db,Transaction tr,BlockReference br,AttributeReference name,Matrix3d local)
+        {
+            var box=NameBox(name,local);
+            var plate=Field(tr,br,TagOld);
+            if(plate==null||plate.Invisible)return box;
+            double height;using(var m=name.MTextAttribute)height=m.TextHeight;
+            double small=height*PlateScale,w=Measure(db,plate.TextStyleId,small,1,plate.TextString);
+            // Use the plate's real extents when AutoCAD gives them; otherwise a generous estimate.
+            double cx=(box.MinPoint.X+box.MaxPoint.X)/2,bottom=box.MinPoint.Y-small*2.1;
+            try
+            {
+                var e=plate.GeometricExtents;var toLocal=local.Inverse();
+                foreach(var p in new[]{e.MinPoint,e.MaxPoint,new Point3d(e.MinPoint.X,e.MaxPoint.Y,e.MinPoint.Z),new Point3d(e.MaxPoint.X,e.MinPoint.Y,e.MinPoint.Z)})
+                {var q=p.TransformBy(toLocal);bottom=Math.Min(bottom,q.Y);cx=cx;}
+            }
+            catch(Autodesk.AutoCAD.Runtime.Exception){}
+            return new Extents2d(Math.Min(box.MinPoint.X,cx-w/2),bottom,Math.Max(box.MaxPoint.X,cx+w/2),box.MaxPoint.Y);
         }
 
         static ObjectId ResolveLayer(Database db,Transaction tr,string layer)
@@ -266,7 +327,7 @@ namespace MedGas2024.Engine
             using(var m=name.MTextAttribute){center=m.Location;direction=m.Direction;normal=m.Normal;height=m.TextHeight;}
             var local=RoomFrame(center,direction,normal);
             string shape=String.IsNullOrEmpty(tag.FrameShape)?RoomLabelStyle.FrameNone:tag.FrameShape;
-            var outline=Outline(NameBox(name,local),height,shape,tag.FramePad,tag.FrameRadius);
+            var outline=Outline(LabelBox(db,tr,br,name,local),height,shape,tag.FramePad,tag.FrameRadius);
             // Frame and wipeout are taken only from the block's own group. Stored handles are not trusted:
             // after a copy to another drawing they may name an unrelated object there.
             Polyline member;Wipeout memberWipe;var group=FindRoomGroup(tr,br);
@@ -329,7 +390,8 @@ namespace MedGas2024.Engine
             var br=new BlockReference(center,def){Normal=normal,Rotation=Math.Atan2(ocs.Y,ocs.X),LayerId=target.Item1};
             br.SetDatabaseDefaults(db);br.LayerId=target.Item1;br.ColorIndex=color;
             space.AppendEntity(br);tr.AddNewlyCreatedDBObject(br,true);
-            var values=new Dictionary<string,string>{{TagId,entry.Id},{TagOld,oldText??entry.OldName},{TagNew,entry.NewName},{TagStatus,statusText},{TagNote,note??""}};
+            string parent=entry.SplitOf??entry.Id;
+            var values=new Dictionary<string,string>{{TagId,entry.Id},{TagParent,parent},{TagOld,oldText??entry.OldName},{TagNew,entry.NewName},{TagStatus,statusText},{TagNote,note??""}};
             AttributeReference name=null;
             var definition=(BlockTableRecord)tr.GetObject(def,OpenMode.ForRead);
             foreach(ObjectId id in definition)
@@ -347,7 +409,9 @@ namespace MedGas2024.Engine
             var tag=new RoomTag{Id=entry.Id,Original=entry.OldName,OldName=entry.OldName,NewName=entry.NewName,LastText=display,ShowingNew=newMode,
                 Source=source,Upper=style.Upper,FrameShape=style.Frame==RoomLabelStyle.FrameNone?null:style.Frame,
                 FramePad=style.Pad,FrameRadius=style.Radius,Mask=style.Mask,Status=statusText,
-                LayoutSet=true,MaxLines=style.MaxLines,WidthFactor=style.WidthFactor,FixedWidth=style.Width,ReviewSet=true,Review=review};
+                LayoutSet=true,MaxLines=style.MaxLines,WidthFactor=style.WidthFactor,FixedWidth=style.Width,ReviewSet=true,Review=review,
+                Parent=parent,ShowPlate=style.ShowPlate};
+            LayoutPlate(db,tr,br,name,tag);
             if(style.Frame!=RoomLabelStyle.FrameNone||style.Mask)UpdateDecor(db,tr,br,name,tag);
             Save(name,tr,tag);
             return name.ObjectId;
@@ -365,6 +429,9 @@ namespace MedGas2024.Engine
                 if(value!=null&&ar.TextString!=value){ar.UpgradeOpen();ar.TextString=value;}
             }
             Relayout(db,name,tag.LastText,tag);
+            if(String.IsNullOrEmpty(tag.Parent))tag.Parent=entry.SplitOf??RoomCatalog.ParentOf(tag.Id,tag.Status);
+            EnsureFields(tr,br,new Dictionary<string,string>{{TagParent,tag.Parent}});
+            LayoutPlate(db,tr,br,name,tag);
             UpdateDecor(db,tr,br,name,tag);Save(name,tr,tag);
         }
 

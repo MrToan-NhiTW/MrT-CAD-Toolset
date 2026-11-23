@@ -1,3 +1,13 @@
+# Bàn giao 2.0.2.8
+
+Cùng nhánh PR #7. Bộ cài **releases/MrT_CAD_Toolset_2.0.2.8_Setup.exe**, ProductCode `{9F6BE757-F1D6-40E0-B166-0D08335FC27F}`, SHA-256 **F242A48897596F2740A16571ECAFE41E1F034946012D65E681E0223FB3FBCDA3**.
+
+- **Phòng tách và thẻ nhôm**: TEN_CU giữ đúng tên trên thẻ. Thuộc tính mới **MA_GOC** (mã phòng gốc) trên block; block cũ được bổ sung định nghĩa và thuộc tính khi lưu (`EnsureFields`), MA_GOC suy từ ID "402-1" + trạng thái Tách (`RoomCatalog.ParentOf`).
+- **ID ổn định**: `RoomCatalog.Resolve(tag)` ghép phần tách theo tên mới trong cùng phòng gốc, không theo thứ tự dòng; không chắc → lý do, không cập nhật. Cột ID riêng (402A/402B cùng tên cũ, tên mới khác) = tách với ID giữ nguyên.
+- **Show plate**: TEN_CU hiện thành dòng nhỏ 0.7 × Text height dưới tên mới khi khác tên hiển thị; khung bao cả hai (`LabelBox`, dùng extents thật của dòng thẻ).
+- **Thông tin phòng** (`RoomInfoForm`, `RoomService.DescribeRoom`): tên lớn, chip trạng thái/Checked/loại, thẻ Định danh/Hiển thị/Truy vết, Sao chép, Sửa trong Quản lý phòng (mở bảng lọc theo handle).
+- **Kiểm tra**: 643 PASS / 0 FAIL; native PASS (MA_GOC, khôi phục MA_GOC, đảo thứ tự Excel không đổi tên phòng tách, dòng thẻ trong khung); ribbon PASS. Bản sao file tầng 4 (102 block người dùng làm ở máy nhà): cập nhật khớp 91/102 (10 không có trong Excel, 1 tên mới trống), MA_GOC 402-1→402…, ảnh in dòng thẻ 408–413 nằm trong khung.
+
 # Bàn giao 2.0.2.7
 
 Cùng nhánh PR #7. Bộ cài **releases/MrT_CAD_Toolset_2.0.2.7_Setup.exe**, ProductCode `{924437EE-3A6C-4F7A-8D0D-81C42D6A64E1}`, SHA-256 **1A1E01373BB95A166E949F5E8F4320C2A6EDE2973BFBDCA098151739B84B642D**.

@@ -14,6 +14,8 @@ namespace MedGas2024.UI
     {
         public List<RoomBlockInfo> Rows{get;private set;}
         public string ZoomHandle{get;private set;}
+        // Opens the list already filtered (e.g. on the handle chosen in the room info window).
+        public string Query{get{return query.Text;}set{query.Text=value??"";}}
         readonly Dictionary<string,RoomBlockInfo> original;
         readonly DataGridView grid=new DataGridView{Dock=DockStyle.Fill,AutoGenerateColumns=false,AllowUserToAddRows=false,AllowUserToDeleteRows=false,RowHeadersVisible=false,SelectionMode=DataGridViewSelectionMode.FullRowSelect,MultiSelect=true,EditMode=DataGridViewEditMode.EditOnKeystrokeOrF2};
         readonly TextBox query=new TextBox{Width=260};
@@ -21,7 +23,7 @@ namespace MedGas2024.UI
         readonly NumericUpDown height=new CompactNumber{Minimum=0,Maximum=1000000000,DecimalPlaces=5,Width=95},width=new CompactNumber{Minimum=-1,Maximum=1000000000,DecimalPlaces=5,Width=95,Value=-1},
             lines=new NumericUpDown{Minimum=-1,Maximum=20,Value=-1,Width=55},factor=new NumericUpDown{Minimum=0,Maximum=3,DecimalPlaces=2,Increment=.05M,Value=0,Width=65},
             pad=new NumericUpDown{Minimum=0,Maximum=10,DecimalPlaces=2,Increment=.1M,Width=60},radius=new NumericUpDown{Minimum=0,Maximum=10,DecimalPlaces=2,Increment=.1M,Width=60};
-        readonly ComboBox mask=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Width=125},check=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Width=125};
+        readonly ComboBox mask=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Width=125},check=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Width=125},plate=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Width=125};
         readonly Label shown=new Label{AutoSize=true,Margin=new Padding(8,7,0,0)},state=new Label{Dock=DockStyle.Fill,AutoEllipsis=true};
         const string FilterAll="Tất cả phòng",FilterCheck="Chưa Checked",FilterChanged="Đã sửa, chưa lưu";
         static readonly CultureInfo Vietnamese=new CultureInfo("vi-VN");
@@ -32,7 +34,7 @@ namespace MedGas2024.UI
         public RoomManagerForm(List<RoomBlockInfo> rows,IEnumerable<RoomBlockInfo> fromDrawing,string note)
         {
             UiTheme.Attach(this);Rows=rows;original=fromDrawing.ToDictionary(r=>r.Handle,r=>r.Copy(),StringComparer.OrdinalIgnoreCase);
-            Text="Mr.T Quản lý phòng | 2.0.2.7";Font=UiStyle.Body();Size=new Size(1360,800);MinimumSize=new Size(1000,600);StartPosition=FormStartPosition.CenterParent;
+            Text="Mr.T Quản lý phòng | 2.0.2.8";Font=UiStyle.Body();Size=new Size(1360,800);MinimumSize=new Size(1000,600);StartPosition=FormStartPosition.CenterParent;
             var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(12),ColumnCount=1,RowCount=6};
             foreach(int px in new[]{36,40,-1,74,46,30})root.RowStyles.Add(px<0?new RowStyle(SizeType.Percent,100):new RowStyle(SizeType.Absolute,px));
             Controls.Add(root);
@@ -44,13 +46,14 @@ namespace MedGas2024.UI
             root.Controls.Add(bar,0,1);
             UiStyle.Grid(grid);grid.ReadOnly=false;
             Action<string,string,int,bool> add=(prop,title,w,ro)=>grid.Columns.Add(new DataGridViewTextBoxColumn{DataPropertyName=prop,HeaderText=title,Width=w,ReadOnly=ro,SortMode=DataGridViewColumnSortMode.Automatic});
-            add("Id","Mã phòng",90,true);add("Name","Tên hiển thị",220,false);add("OldName","Tên cũ",110,false);add("NewName","Tên mới",180,false);
+            add("Id","Mã phòng",90,true);add("Parent","Mã gốc",80,true);add("Name","Tên hiển thị",220,false);add("OldName","Tên cũ",110,false);add("NewName","Tên mới",180,false);
             add("Status","Trạng thái",100,false);add("Note","Ghi chú",200,false);
             grid.Columns.Add(new DataGridViewCheckBoxColumn{DataPropertyName="Checked",HeaderText="Checked",Width=70,SortMode=DataGridViewColumnSortMode.Automatic,ToolTipText="Đã kiểm tra: màu bình thường. Bỏ tích: màu cần kiểm tra."});
             add("Layer","Layer",150,false);add("Height","Text height",80,false);add("MaxLines","Max lines",70,false);add("WidthFactor","Width factor",80,false);add("Width","Fixed width",85,false);
             var frameColumn=new DataGridViewComboBoxColumn{DataPropertyName="Frame",HeaderText="Frame",Width=140,FlatStyle=FlatStyle.Flat,SortMode=DataGridViewColumnSortMode.Automatic};frameColumn.Items.AddRange(RoomLabelStyle.Frames);grid.Columns.Add(frameColumn);
             add("Pad","Padding (× Text height)",100,false);add("Radius","Corner radius (× Text height)",110,false);
             grid.Columns.Add(new DataGridViewCheckBoxColumn{DataPropertyName="Mask",HeaderText="Wipeout",Width=70,SortMode=DataGridViewColumnSortMode.Automatic});
+            grid.Columns.Add(new DataGridViewCheckBoxColumn{DataPropertyName="ShowPlate",HeaderText="Show plate",Width=80,SortMode=DataGridViewColumnSortMode.Automatic,ToolTipText="Hiện tên cũ của thẻ nhôm (Tên cũ) dưới tên mới."});
             add("Space","Space",80,true);add("Handle","Handle",70,true);
             grid.CellFormatting+=(s,e)=>{
                 if(e.RowIndex<0)return;var r=grid.Rows[e.RowIndex].DataBoundItem as RoomBlockInfo;if(r==null)return;
@@ -63,9 +66,9 @@ namespace MedGas2024.UI
             root.Controls.Add(grid,0,2);
             var bulk=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=true,AutoScroll=true};
             frame.Items.Add("(giữ nguyên)");frame.Items.AddRange(RoomLabelStyle.Frames);frame.SelectedIndex=0;
-            mask.Items.AddRange(new object[]{"(giữ nguyên)","Yes","No"});mask.SelectedIndex=0;check.Items.AddRange(new object[]{"(giữ nguyên)","Yes","No"});check.SelectedIndex=0;
+            mask.Items.AddRange(new object[]{"(giữ nguyên)","Yes","No"});mask.SelectedIndex=0;check.Items.AddRange(new object[]{"(giữ nguyên)","Yes","No"});check.SelectedIndex=0;plate.Items.AddRange(new object[]{"(giữ nguyên)","Yes","No"});plate.SelectedIndex=0;
             Field(bulk,"Text height",height);Field(bulk,"Max lines",lines);Field(bulk,"Width factor",factor);Field(bulk,"Fixed width",width);Field(bulk,"Frame",frame);
-            Field(bulk,"Padding",pad);Field(bulk,"Corner radius",radius);Field(bulk,"Wipeout",mask);Field(bulk,"Checked",check);
+            Field(bulk,"Padding",pad);Field(bulk,"Corner radius",radius);Field(bulk,"Wipeout",mask);Field(bulk,"Show plate",plate);Field(bulk,"Checked",check);
             var apply=new Button{Text="Áp cho dòng đã chọn",AutoSize=true};var upper=new Button{Text="CHỮ HOA tên hiển thị",AutoSize=true};bulk.Controls.Add(apply);bulk.Controls.Add(upper);
             var tips=new ToolTip();
             tips.SetToolTip(apply,"Giữ nguyên: Text height 0, Max lines -1, Width factor 0, Fixed width -1, (giữ nguyên). Padding/Corner radius (× Text height) chỉ áp khi chọn Frame.");
@@ -85,7 +88,7 @@ namespace MedGas2024.UI
                 foreach(var r in chosen)
                 {
                     if(height.Value>0)r.Height=(double)height.Value;if(width.Value>=0)r.Width=(double)width.Value;
-                    if(lines.Value>=0)r.MaxLines=(int)lines.Value;if(factor.Value>0)r.WidthFactor=(double)factor.Value;if(check.SelectedIndex>0)r.Checked=check.SelectedIndex==1;
+                    if(lines.Value>=0)r.MaxLines=(int)lines.Value;if(factor.Value>0)r.WidthFactor=(double)factor.Value;if(check.SelectedIndex>0)r.Checked=check.SelectedIndex==1;if(plate.SelectedIndex>0)r.ShowPlate=plate.SelectedIndex==1;
                     if(frame.SelectedIndex>0){r.Frame=(string)frame.SelectedItem;r.Pad=(double)pad.Value;r.Radius=(double)radius.Value;}
                     if(mask.SelectedIndex>0)r.Mask=mask.SelectedIndex==1;Mark(r);
                 }
@@ -110,7 +113,7 @@ namespace MedGas2024.UI
         {
             if((string)filter.SelectedItem==FilterCheck&&!NeedsCheck(r))return false;
             if((string)filter.SelectedItem==FilterChanged&&!r.Changed)return false;
-            return RoomSearch.Matches(query.Text,r.Id,r.Name,r.OldName,r.NewName,r.Status,r.Note,r.Layer,r.Handle,r.Space);
+            return RoomSearch.Matches(query.Text,r.Id,r.Parent,r.Name,r.OldName,r.NewName,r.Status,r.Note,r.Layer,r.Handle,r.Space);
         }
         void Refill(){GridSort.Bind(grid,Rows.Where(Keep).ToList());Count();}
         void Count(){shown.Text="Hiển thị "+grid.Rows.Count+"/"+Rows.Count+" phòng · cần kiểm tra "+Rows.Count(NeedsCheck)+" · đã sửa "+Rows.Count(r=>r.Changed);}

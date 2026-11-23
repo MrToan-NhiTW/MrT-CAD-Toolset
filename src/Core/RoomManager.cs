@@ -17,6 +17,8 @@ namespace MedGas2024.Core
         public string Layer{get;set;}public double Height{get;set;}public double Width{get;set;}public int Color{get;set;}
         // Checked = reviewed (normal colour); MaxLines wraps automatically when Width (Fixed width) is 0.
         public bool Checked{get;set;}public int MaxLines{get;set;}public double WidthFactor{get;set;}
+        // MA_GOC (read only) and whether the plate name is shown under the new name.
+        public string Parent{get;set;}public bool ShowPlate{get;set;}
         public string Frame{get;set;}public double Pad{get;set;}public double Radius{get;set;}public bool Mask{get;set;}
         public bool Changed{get;set;}
         public RoomBlockInfo Copy(){return (RoomBlockInfo)MemberwiseClone();}
@@ -24,7 +26,7 @@ namespace MedGas2024.Core
         {
             return o!=null&&Name==o.Name&&OldName==o.OldName&&NewName==o.NewName&&Status==o.Status&&Note==o.Note&&Layer==o.Layer&&
                 Height==o.Height&&Width==o.Width&&Color==o.Color&&Frame==o.Frame&&Pad==o.Pad&&Radius==o.Radius&&Mask==o.Mask&&
-                Checked==o.Checked&&MaxLines==o.MaxLines&&WidthFactor==o.WidthFactor;
+                Checked==o.Checked&&MaxLines==o.MaxLines&&WidthFactor==o.WidthFactor&&ShowPlate==o.ShowPlate;
         }
         // Checks values a user typed; returns null when they can be written.
         public string Problem()
@@ -39,11 +41,28 @@ namespace MedGas2024.Core
             if(String.IsNullOrWhiteSpace(Layer))return "Layer đang trống.";
             return null;
         }
-        public static readonly string[] Columns={"Handle","Space","Mã phòng","Tên hiển thị","Tên cũ","Tên mới","Trạng thái","Ghi chú","Checked","Layer","Text height","Max lines","Width factor","Fixed width","Frame","Padding (× Text height)","Corner radius (× Text height)","Wipeout"};
+        public static readonly string[] Columns={"Handle","Space","Mã phòng","Mã gốc","Tên hiển thị","Tên cũ","Tên mới","Trạng thái","Ghi chú","Checked","Layer","Text height","Max lines","Width factor","Fixed width","Frame","Padding (× Text height)","Corner radius (× Text height)","Wipeout","Show plate"};
         public string[] Cells()
         {
             var c=CultureInfo.InvariantCulture;
-            return new[]{Handle,Space,Id,Name,OldName,NewName,Status,Note,Checked?"Yes":"No",Layer,Height.ToString("0.#####",c),MaxLines.ToString(c),WidthFactor.ToString("0.###",c),Width.ToString("0.#####",c),Frame,Pad.ToString("0.##",c),Radius.ToString("0.##",c),Mask?"Yes":"No"};
+            return new[]{Handle,Space,Id,Parent,Name,OldName,NewName,Status,Note,Checked?"Yes":"No",Layer,Height.ToString("0.#####",c),MaxLines.ToString(c),WidthFactor.ToString("0.###",c),Width.ToString("0.#####",c),Frame,Pad.ToString("0.##",c),Radius.ToString("0.##",c),Mask?"Yes":"No",ShowPlate?"Yes":"No"};
+        }
+    }
+
+    // What the room info window shows for one picked object.
+    public sealed class RoomInfoData
+    {
+        public string Kind,Handle,Text,Layer;public RoomBlockInfo Block;public RoomTag Tag;
+        public string Summary()
+        {
+            var lines=new List<string>();Action<string,string> add=(k,v)=>{if(!String.IsNullOrWhiteSpace(v))lines.Add(k+": "+v);};
+            var b=Block;
+            add("Tên hiển thị",b!=null?b.Name:Text);add("Mã phòng",b!=null?b.Id:Tag!=null?Tag.Id:null);add("Mã gốc",b!=null?b.Parent:Tag!=null?Tag.Parent:null);
+            add("Tên cũ (thẻ trên tường)",b!=null?b.OldName:Tag!=null?Tag.OldName:null);add("Tên mới (Excel)",b!=null?b.NewName:Tag!=null?Tag.NewName:null);
+            add("Trạng thái",b!=null?b.Status:Tag!=null?Tag.Status:null);if(b!=null)add("Kiểm tra",b.Checked?"Đã kiểm tra":"Cần kiểm tra");add("Ghi chú",b!=null?b.Note:null);
+            add("Layer",b!=null?b.Layer:Layer);add("Đối tượng",Kind);add("Handle",Handle);
+            if(Tag!=null){add("Tên gốc khi gắn",Tag.Original);add("Chữ lần cuối công cụ ghi",Tag.LastText);add("Đặt cho chữ cũ trong block",Tag.Source);}
+            return String.Join(Environment.NewLine,lines);
         }
     }
 
@@ -108,7 +127,7 @@ namespace MedGas2024.Core
                 text("Tên hiển thị",v=>next.Name=v);text("Tên cũ",v=>next.OldName=v);text("Tên mới",v=>next.NewName=v);text("Trạng thái",v=>next.Status=v);
                 Func<string,bool> yes=v=>{var f=RoomSearch.Fold(v);return f=="yes"||f=="y"||f=="co"||f=="x"||f=="1"||f=="true";};
                 text("Ghi chú",v=>next.Note=v);text("Layer",v=>next.Layer=v);text("Frame",v=>next.Frame=v);
-                text("Wipeout",v=>next.Mask=yes(v));text("Checked",v=>next.Checked=yes(v));
+                text("Wipeout",v=>next.Mask=yes(v));text("Show plate",v=>next.ShowPlate=yes(v));text("Checked",v=>next.Checked=yes(v));
                 number("Text height",v=>next.Height=v);number("Fixed width",v=>next.Width=v);number("Max lines",v=>next.MaxLines=(int)Math.Round(v));number("Width factor",v=>next.WidthFactor=v);
                 number("Padding (× Text height)",v=>next.Pad=v);number("Corner radius (× Text height)",v=>next.Radius=v);
                 var problem=next.Problem();
