@@ -14,6 +14,7 @@ namespace MedGas2024.UI
         public event Action ManageRooms;
         readonly SearchCombo sourceLayer=new SearchCombo(),targetLayer=new SearchCombo{AllowNew=true},targetStyle=new SearchCombo();
         readonly TextBox file=new TextBox{ReadOnly=true,Width=280},search=new TextBox{Width=230};
+        readonly CheckBox unsettled=new CheckBox{Text="Chỉ dòng cần xử lý",AutoSize=true,Margin=new Padding(10,6,0,0)};
         readonly ComboBox sheet=Combo(),oldCol=Combo(),newCol=Combo(),idCol=Combo(),frame=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Width=150};
         readonly NumericUpDown header=new NumericUpDown{Minimum=1,Maximum=100000,Value=1,Width=60},
             height=new CompactNumber{Minimum=.00001M,Maximum=1000000000,Value=250,DecimalPlaces=5,Width=95},
@@ -38,7 +39,7 @@ namespace MedGas2024.UI
             Action<RoomCatalog,bool,string,RoomLabelStyle,RoomSettings> scan,RoomSettings remembered=null,Action<RoomSettings> store=null)
         {
             UiTheme.Attach(this);settings=remembered??new RoomSettings();save=store;
-            Text="Mr.T Tên phòng | 2.0.2.8";Font=UiStyle.Body();Size=new Size(1240,840);
+            Text="Mr.T Tên phòng | 2.0.2.9";Font=UiStyle.Body();Size=new Size(1240,840);
             MinimumSize=new Size(1000,720);StartPosition=FormStartPosition.CenterParent;
             var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(12),ColumnCount=1,RowCount=9};
             foreach(int pixels in new[]{36,39,80,-1,46,74,46,46,46})
@@ -47,7 +48,7 @@ namespace MedGas2024.UI
             root.Controls.Add(new Label{Text="Tên phòng cũ / mới",Font=UiStyle.Emphasis(17),Dock=DockStyle.Fill},0,0);
             var input=new FlowLayoutPanel{Dock=DockStyle.Fill};Field(input,"Excel:",file);var browse=new Button{Text="Chọn Excel...",AutoSize=true};input.Controls.Add(browse);Field(input,"Trang tính",sheet);Field(input,"Dòng tiêu đề:",header);root.Controls.Add(input,0,1);
             var mapping=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=true,AutoScroll=true};Field(mapping,"Cột Excel chứa tên cũ",oldCol);Field(mapping,"Cột Excel chứa tên mới",newCol);Field(mapping,"Cột mã phòng (ID)",idCol);var load=new Button{Text="Nạp / kiểm tra danh sách",AutoSize=true};mapping.Controls.Add(load);var issues=new Button{Text="Xem lỗi Excel",AutoSize=true};mapping.Controls.Add(issues);mapping.Controls.Add(new Label{Text="Mặc định ID = tên cũ ban đầu. Một mã cũ có nhiều tên mới = tách phòng (ID 402-1, 402-2…).",AutoSize=true,Margin=new Padding(8,7,0,0)});root.Controls.Add(mapping,0,2);
-            UiStyle.Grid(grid);grid.Columns.Add(new DataGridViewTextBoxColumn{DataPropertyName="Id",HeaderText="ID / tên gốc",Width=200});grid.Columns.Add(new DataGridViewTextBoxColumn{DataPropertyName="OldName",HeaderText="Tên cũ",Width=260});grid.Columns.Add(new DataGridViewTextBoxColumn{DataPropertyName="NewName",HeaderText="Tên mới",AutoSizeMode=DataGridViewAutoSizeColumnMode.Fill});grid.Columns.Add(new DataGridViewTextBoxColumn{DataPropertyName="Status",HeaderText="Trạng thái",Width=110});grid.Columns.Add(new DataGridViewTextBoxColumn{DataPropertyName="ExcelRow",HeaderText="Dòng Excel",Width=85});root.Controls.Add(grid,0,3);
+            UiStyle.Grid(grid);grid.Columns.Add(new DataGridViewTextBoxColumn{DataPropertyName="Id",HeaderText="ID / tên gốc",Width=200});grid.Columns.Add(new DataGridViewTextBoxColumn{DataPropertyName="OldName",HeaderText="Tên cũ",Width=260});grid.Columns.Add(new DataGridViewTextBoxColumn{DataPropertyName="NewName",HeaderText="Tên mới",AutoSizeMode=DataGridViewAutoSizeColumnMode.Fill});grid.Columns.Add(new DataGridViewTextBoxColumn{DataPropertyName="Status",HeaderText="Trạng thái",Width=110});grid.Columns.Add(new DataGridViewTextBoxColumn{DataPropertyName="Advice",HeaderText="Đề xuất",Width=300,DefaultCellStyle=new DataGridViewCellStyle{ForeColor=Color.FromArgb(176,32,32)}});grid.Columns.Add(new DataGridViewTextBoxColumn{DataPropertyName="ExcelRow",HeaderText="Dòng Excel",Width=85});root.Controls.Add(grid,0,3);
             foreach(DataGridViewColumn c in grid.Columns)c.SortMode=DataGridViewColumnSortMode.Automatic;
             var layerRow=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoScroll=true};
             sourceLayer.SetChoices(new[]{AllLayers}.Concat(layers),AllLayers);
@@ -64,7 +65,7 @@ namespace MedGas2024.UI
             Field(look,"Frame",frame);Field(look,"Padding",pad);Field(look,"Corner radius",radius);look.Controls.Add(mask);look.Controls.Add(plate);Field(look,"Color",color);Field(look,"Review color",reviewColor);look.Controls.Add(replace);
             root.Controls.Add(look,0,5);
             var options=new FlowLayoutPanel{Dock=DockStyle.Fill,AutoScroll=true};
-            Field(options,"Tìm trong danh sách Excel",search);options.Controls.Add(count);options.Controls.Add(showNew);root.Controls.Add(options,0,6);
+            Field(options,"Tìm trong danh sách Excel",search);options.Controls.Add(unsettled);options.Controls.Add(count);options.Controls.Add(showNew);root.Controls.Add(options,0,6);
             var tips=new ToolTip();tips.SetToolTip(search,"Gõ không dấu, nhiều từ (mọi từ đều phải có); thêm -từ để loại. Bấm tiêu đề cột để sắp xếp.");
             tips.SetToolTip(replace,"Chữ tên phòng cũ nằm ngoài block được thay bằng block Mr.T_PHONG; nội dung cũ lưu ở thuộc tính TEN_CU. Chữ nằm trong block dùng chung được giữ nguyên.");
             tips.SetToolTip(sourceLayer,"Gõ vài chữ (không cần dấu) rồi bấm chọn trong danh sách, hoặc dùng mũi tên lên/xuống và Enter.");
@@ -95,7 +96,8 @@ namespace MedGas2024.UI
             oldCol.SelectedIndexChanged+=delegate{if(!loading)InvalidateCatalog();};newCol.SelectedIndexChanged+=delegate{if(!loading)InvalidateCatalog();};idCol.SelectedIndexChanged+=delegate{if(!loading)InvalidateCatalog();};
             load.Click+=delegate{Guard(LoadCatalog);};
             issues.Click+=delegate{Guard(()=>{if(catalog==null)throw new ArgumentException("Hãy nạp danh sách Excel trước.");using(var dialog=new Form{Text="Chi tiết lỗi Excel",Size=new Size(850,500),StartPosition=FormStartPosition.CenterParent}){var text=new TextBox{Dock=DockStyle.Fill,ReadOnly=true,Multiline=true,ScrollBars=ScrollBars.Both,WordWrap=false,Text=catalog.Problems.Count==0?"Không có cảnh báo.":String.Join("\r\n",catalog.Problems)};dialog.Controls.Add(text);dialog.ShowDialog(this);}});};
-            search.TextChanged+=delegate{RefreshRows();};
+            search.TextChanged+=delegate{RefreshRows();};unsettled.CheckedChanged+=delegate{RefreshRows();};
+            tips.SetToolTip(unsettled,"Chỉ hiện dòng Excel ghi (Chưa rõ), để trống tên mới, hoặc tên mới còn dấu ?, «chưa rõ», «đã hủy».");
             add.Click+=delegate{Guard(()=>{Remember();if(place(SelectedRoom(),showNew.Checked,LabelStyle))NextRoom();});};
             run.Click+=delegate{Guard(()=>{if(book!=null&&catalog==null)throw new InvalidOperationException("Thông số Excel đã thay đổi; hãy bấm Nạp / kiểm tra danh sách trước khi cập nhật.");Remember();update(catalog,showNew.Checked);});};close.Click+=delegate{Close();};
             FormClosing+=delegate{Remember();};
@@ -216,9 +218,11 @@ namespace MedGas2024.UI
         {
             if(catalog==null){grid.DataSource=null;count.Text="";return;}
             string q=search.Text;
-            var rows=catalog.Unique.Values.Where(r=>RoomSearch.Matches(q,r.Id,r.OldName,r.NewName,r.ExcelRow.ToString())).OrderBy(r=>r.ExcelRow).ToList();
+            var rows=catalog.Unique.Values.Where(r=>(!unsettled.Checked||r.Advice!=null)&&RoomSearch.Matches(q,r.Id,r.OldName,r.NewName,r.Written,r.Status,r.Advice,r.ExcelRow.ToString())).OrderBy(r=>r.ExcelRow).ToList();
             GridSort.Bind(grid,rows);
-            count.Text=rows.Count+"/"+catalog.Unique.Count+" phòng";
+            var all=catalog.Unique.Values.ToList();
+            count.Text=rows.Count+"/"+all.Count+" phòng · cần xử lý "+all.Count(r=>r.Advice!=null)+" (ghi chưa rõ "+all.Count(r=>r.Status==RoomCatalog.StatusPending)+
+                ", trống "+all.Count(r=>r.Status==RoomCatalog.StatusBlank)+", tên chưa chắc "+all.Count(r=>r.NewName.Length>0&&RoomAttention.Doubt(r.NewName)!=null)+")";
         }
     }
     public sealed class RoomReviewForm:Form
@@ -231,7 +235,7 @@ namespace MedGas2024.UI
         readonly ComboBox filter=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Width=210};
         readonly Label shown=new Label{AutoSize=true,Margin=new Padding(8,7,0,0)},summaryLabel=new Label{Dock=DockStyle.Fill};
         readonly Button ok=new Button{Text="Áp dụng dòng hợp lệ",AutoSize=true,DialogResult=DialogResult.OK};
-        const string FilterAll="Tất cả dòng",FilterReady="Sẵn sàng áp dụng",FilterBlocked="Cần xử lý",FilterMissing="Excel chưa tìm thấy",FilterDone="Đã gắn / đã có nhãn";
+        const string FilterAll="Tất cả dòng",FilterReady="Sẵn sàng áp dụng",FilterReview="Sẵn sàng nhưng cần kiểm tra (màu đỏ)",FilterBlocked="Cần xử lý",FilterMissing="Excel chưa tìm thấy",FilterDone="Đã gắn / đã có nhãn";
         static bool IsReady(RoomReviewRow r){return r.Ready||r.Status=="Sẵn sàng"||(r.Status??"").StartsWith("Đã đúng");}
         public RoomReviewForm(List<RoomReviewRow> rows,string summary,bool placement=false):this(rows,summary,placement,null,null){}
         public RoomReviewForm(List<RoomReviewRow> rows,string summary,RoomReviewChoices choices,Func<RoomReviewChoices,RoomReviewPage> rebuild)
@@ -248,19 +252,21 @@ namespace MedGas2024.UI
             var bar=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=false};
             bar.Controls.Add(new Label{Text="Tìm",AutoSize=true,Margin=new Padding(0,7,3,0)});bar.Controls.Add(query);
             bar.Controls.Add(new Label{Text="Hiện",AutoSize=true,Margin=new Padding(10,7,3,0)});bar.Controls.Add(filter);bar.Controls.Add(shown);
-            filter.Items.AddRange(new object[]{FilterAll,FilterReady,FilterBlocked,FilterMissing,FilterDone});filter.SelectedIndex=0;
+            filter.Items.AddRange(new object[]{FilterAll,FilterReady,FilterReview,FilterBlocked,FilterMissing,FilterDone});filter.SelectedIndex=0;filter.Width=260;
             new ToolTip().SetToolTip(query,"Gõ không dấu, nhiều từ; tìm trong mọi cột (mã, tên, chữ CAD, layer, lý do). -từ để loại. Bấm tiêu đề cột để sắp xếp.");
             root.Controls.Add(bar,0,2);
             UiStyle.Grid(grid);
             var columns=placement?new[]{new[]{"Handle","Vị trí (handle)","110"},new[]{"Id","ID gốc","90"},new[]{"OldName","Tên cũ Excel","140"},new[]{"NewName","Tên mới Excel","160"},
-                    new[]{"Current","Chữ trong DWG","140"},new[]{"After","Sau cập nhật","140"},new[]{"Action","Hành động","130"},new[]{"Layer","Layer","110"},new[]{"Status","Kết quả / lý do","260"}}
-                :new[]{new[]{"Handle","Handle","70"},new[]{"Id","ID gốc","190"},new[]{"Current","Hiện tại","220"},new[]{"After","Sau cập nhật","220"},new[]{"Status","Kết quả / lý do","260"}};
+                    new[]{"Current","Chữ trong DWG","140"},new[]{"After","Sau cập nhật","140"},new[]{"Action","Hành động","130"},new[]{"Layer","Layer","110"},new[]{"Note","Ghi chú / đề xuất","240"},new[]{"Status","Kết quả / lý do","260"}}
+                :new[]{new[]{"Handle","Handle","70"},new[]{"Id","ID gốc","190"},new[]{"Current","Hiện tại","220"},new[]{"After","Sau cập nhật","220"},new[]{"Note","Đề xuất","240"},new[]{"Status","Kết quả / lý do","260"}};
             foreach(var col in columns)grid.Columns.Add(new DataGridViewTextBoxColumn{DataPropertyName=col[0],HeaderText=col[1],Width=Int32.Parse(col[2]),SortMode=DataGridViewColumnSortMode.Automatic});
             grid.Columns[grid.Columns.Count-1].AutoSizeMode=DataGridViewAutoSizeColumnMode.Fill;
             grid.Columns[grid.Columns.Count-1].MinimumWidth=180;
             grid.CellFormatting+=(s,e)=>{
-                if(e.RowIndex<0||grid.Columns[e.ColumnIndex].DataPropertyName!="Status")return;
+                if(e.RowIndex<0)return;
                 var r=grid.Rows[e.RowIndex].DataBoundItem as RoomReviewRow;if(r==null)return;
+                if(grid.Columns[e.ColumnIndex].DataPropertyName=="Note"){if(!String.IsNullOrEmpty(r.Note))e.CellStyle.ForeColor=Color.FromArgb(176,32,32);return;}
+                if(grid.Columns[e.ColumnIndex].DataPropertyName!="Status")return;
                 e.CellStyle.ForeColor=IsReady(r)?Color.FromArgb(16,124,16):(String.IsNullOrEmpty(r.Handle)?Color.FromArgb(110,110,110):Color.FromArgb(176,92,0));
             };
             root.Controls.Add(grid,0,3);
@@ -301,18 +307,19 @@ namespace MedGas2024.UI
             switch((string)filter.SelectedItem)
             {
                 case FilterReady:if(!IsReady(r))return false;break;
+                case FilterReview:if(!IsReady(r)||!(r.Review||!String.IsNullOrEmpty(r.Note)))return false;break;
                 case FilterBlocked:if(IsReady(r)||String.IsNullOrEmpty(r.Handle)||(r.Status??"").StartsWith("Đã"))return false;break;
                 case FilterMissing:if(!String.IsNullOrEmpty(r.Handle))return false;break;
                 case FilterDone:if(!(r.Status??"").StartsWith("Đã"))return false;break;
             }
-            return RoomSearch.Matches(query.Text,r.Handle,r.Id,r.OldName,r.NewName,r.Current,r.After,r.Action,r.Layer,r.Status);
+            return RoomSearch.Matches(query.Text,r.Handle,r.Id,r.OldName,r.NewName,r.Current,r.After,r.Action,r.Layer,r.Note,r.Status);
         }
         void Refill()
         {
             var visible=rows.Where(Keep).ToList();
             GridSort.Bind(grid,visible);
             int ready=rows.Count(IsReady);
-            shown.Text="Hiển thị "+visible.Count+"/"+rows.Count+" dòng · sẵn sàng "+ready;
+            shown.Text="Hiển thị "+visible.Count+"/"+rows.Count+" dòng · sẵn sàng "+ready+" (cần kiểm tra "+rows.Count(r=>IsReady(r)&&(r.Review||!String.IsNullOrEmpty(r.Note)))+")";
             ok.Text=ready>0?"Áp dụng "+ready+" dòng sẵn sàng":"Áp dụng dòng hợp lệ";ok.Enabled=ready>0;
         }
     }

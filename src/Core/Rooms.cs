@@ -44,6 +44,10 @@ namespace MedGas2024.Core
         public string Status{get;set;}
         // Base ID when one old room is split; this entry's ID is SplitOf-1, SplitOf-2...
         public string SplitOf{get;set;}
+        // What Excel wrote instead of a new name ("(Chưa rõ)", "?"); empty when the cell is blank.
+        public string Written{get;set;}
+        // What to do about this row when it is not settled yet; null when it is fine.
+        public string Advice{get{return RoomAttention.Advice(this);}}
     }
     public sealed class RoomCatalog
     {
@@ -54,7 +58,7 @@ namespace MedGas2024.Core
         public const string NewLayer="Mr.T Tên phòng mới";
         public const string DefaultStyle="Mr.T Arial";
         public const string StatusRename="Đổi tên",StatusKeep="Giữ tên",StatusMerge="Ghép",StatusSplit="Tách",
-            StatusPending="Chưa rõ tên mới",StatusNotInExcel="Chưa có trong Excel";
+            StatusPending="Chưa rõ tên mới",StatusBlank="Trống tên mới",StatusNotInExcel="Chưa có trong Excel";
         // "(Chưa rõ)", "?", "-"... in the new-name column mean no new name yet, not a name shared by many rooms.
         public static bool IsPlaceholder(string name)
         {
@@ -83,11 +87,12 @@ namespace MedGas2024.Core
             var c=new RoomCatalog();var order=new List<string>();var groups=new Dictionary<string,List<RoomEntry>>(StringComparer.Ordinal);
             foreach(var source in input)
             {
-                var id=Key(source.Id);var old=(source.OldName??"").Trim();var next=(source.NewName??"").Trim();if(IsPlaceholder(next))next="";
+                var id=Key(source.Id);var old=(source.OldName??"").Trim();var next=(source.NewName??"").Trim();string written="";if(IsPlaceholder(next)){written=next;next="";}
                 if(id.Length==0){if(old.Length>0)c.BlockedNames.Add(MatchName(old));if(old.Length>0||next.Length>0)c.Problems.Add("Dòng "+source.ExcelRow+": thiếu ID/tên gốc.");continue;}
                 List<RoomEntry> list;if(!groups.TryGetValue(id,out list)){groups[id]=list=new List<RoomEntry>();order.Add(id);}
                 // Identical repeated rows are one room.
-                if(!list.Any(r=>r.OldName==old&&r.NewName==next))list.Add(new RoomEntry{Id=id,OldName=old,NewName=next,ExcelRow=source.ExcelRow});
+                if(!list.Any(r=>r.OldName==old&&r.NewName==next))list.Add(new RoomEntry{Id=id,OldName=old,NewName=next,Written=written,ExcelRow=source.ExcelRow});
+                else if(written.Length>0)foreach(var r in list.Where(r=>r.OldName==old&&r.NewName==next&&String.IsNullOrEmpty(r.Written)))r.Written=written;
             }
             foreach(var id in order)
             {
@@ -121,7 +126,7 @@ namespace MedGas2024.Core
                 .Where(g=>g.Select(r=>MatchName(r.OldName)).Distinct(StringComparer.OrdinalIgnoreCase).Count()>1).SelectMany(g=>g);
             var mergedSet=new HashSet<RoomEntry>(merged);
             foreach(var r in c.Unique.Values.Where(r=>r.SplitOf==null))
-                r.Status=r.NewName.Length==0?StatusPending:mergedSet.Contains(r)?StatusMerge:
+                r.Status=r.NewName.Length==0?(String.IsNullOrEmpty(r.Written)?StatusBlank:StatusPending):mergedSet.Contains(r)?StatusMerge:
                     String.Equals(MatchName(r.OldName),MatchName(r.NewName),StringComparison.CurrentCultureIgnoreCase)?StatusKeep:StatusRename;
             return c;
         }
@@ -162,19 +167,89 @@ namespace MedGas2024.Core
         {
             var text=Desired(row,newName);return text==null||!upper?text:text.ToUpper(Vietnamese);
         }
-        // Text a new room block shows: the new name, or the old one while Excel has no new name yet.
-        public static string Label(RoomEntry row,bool newName,bool upper)
+        // Text a new room block shows: the new name; "(Chưa rõ)" when Excel says so; the old name
+        // while the Excel cell is blank or the room is not in Excel.
+        public static string Label(RoomEntry row,bool newMode,bool upper)
         {
-            var text=Display(row,newName,upper);
-            return String.IsNullOrWhiteSpace(text)&&newName?Display(row,false,upper):text;
+            var text=Display(row,newMode,upper);
+            if(!String.IsNullOrWhiteSpace(text)||!newMode||row==null)return text;
+            if(!String.IsNullOrEmpty(row.Written))return upper?RoomAttention.Unknown.ToUpper(Vietnamese):RoomAttention.Unknown;
+            return Display(row,false,upper);
         }
+        // Rooms Excel calls unknown show the plate name under "(Chưa rõ)" so they can still be told apart.
+        public static bool ForcePlate(RoomEntry row,bool newMode){return newMode&&row!=null&&String.IsNullOrWhiteSpace(row.NewName)&&!String.IsNullOrEmpty(row.Written);}
         public static bool CanUpdate(RoomTag tag,string displayed,RoomEntry row,bool newName,out string reason)
         {
             if(tag==null){reason="Không có ID Mr.T.";return false;}
             if(row==null){reason="Không có ID duy nhất trong Excel.";return false;}
             if(!String.Equals(RoomLayout.Plain(displayed),RoomLayout.Plain(tag.LastText),StringComparison.Ordinal)){reason="Chữ đã sửa thủ công; cần kiểm tra.";return false;}
-            if(String.IsNullOrWhiteSpace(Desired(row,newName))){reason=newName?"Tên mới đang trống.":"Tên cũ đang trống.";return false;}
+            if(String.IsNullOrWhiteSpace(Label(row,newName,false))){reason=newName?"Tên mới đang trống.":"Tên cũ đang trống.";return false;}
             reason="";return true;
+        }
+    }
+
+    // Rooms that are not settled yet: Excel says "(Chưa rõ)", leaves the new name blank, does not list
+    // the room, or gives a new name that is itself unsure. Used for the red colour, the notes and the
+    // "Cần xử lý" filters with a suggested next step.
+    public static class RoomAttention
+    {
+        public const string Unknown="(Chưa rõ)";
+        public const string KindUnknown="Excel ghi (Chưa rõ)",KindBlank="Excel trống tên mới",KindMissing="Chưa có trong Excel",
+            KindDoubt="Tên mới chưa chắc",KindSplit="Tách / trùng mã",KindEdited="Tên hiển thị khác Excel",KindUnchecked="Chưa Checked";
+        public static readonly string[] Kinds={KindUnknown,KindBlank,KindMissing,KindDoubt,KindSplit,KindEdited,KindUnchecked};
+        static string Words(string text)
+        {
+            return " "+String.Join(" ",new string(RoomSearch.Fold(text).Select(ch=>Char.IsLetterOrDigit(ch)?ch:' ').ToArray()).Split(new[]{' '},StringSplitOptions.RemoveEmptyEntries))+" ";
+        }
+        // A real new name that still says it is unsure: "(Kho chưa rõ)", "(Phòng máy chủ?)", "Đã hủy ?".
+        public static string Doubt(string name)
+        {
+            if(String.IsNullOrWhiteSpace(name)||RoomCatalog.IsPlaceholder(name))return null;
+            var w=Words(name);
+            if(w.Contains(" chua ro ")||w.Contains(" chua co ten ")||w.Contains(" chua xac dinh ")||w.Contains(" chua biet "))return "ghi «chưa rõ»";
+            if(w.Contains(" da huy ")||w.Contains(" huy bo "))return "ghi «đã hủy»";
+            if(name.Contains("?"))return "có dấu ?";
+            return null;
+        }
+        public static string Advice(RoomEntry e)
+        {
+            if(e==null)return null;
+            if(e.Status==RoomCatalog.StatusNotInExcel)return "Chưa có trong Excel: thêm dòng cho mã "+e.Id+" hoặc kiểm tra lại chữ cũ trong bản vẽ.";
+            if(String.IsNullOrWhiteSpace(e.NewName))return String.IsNullOrEmpty(e.Written)
+                ?"Excel để trống tên mới: điền tên mới, hoặc ghi (Chưa rõ) nếu chưa biết."
+                :"Excel ghi «"+e.Written+"»: bổ sung tên mới trong Excel rồi chạy Cập nhật phòng đã gắn.";
+            var doubt=Doubt(e.NewName);
+            return doubt==null?null:"Tên mới "+doubt+" («"+e.NewName+"»): xác nhận lại trong Excel.";
+        }
+        static string Plain(string s){return RoomSearch.Fold(RoomLayout.Plain(s??""));}
+        // The first reason a placed room needs attention, or null when it is settled.
+        public static string KindOf(RoomBlockInfo r)
+        {
+            if(r==null)return null;
+            if(r.Status==RoomCatalog.StatusNotInExcel)return KindMissing;
+            if(r.Status==RoomCatalog.StatusBlank)return KindBlank;
+            if(r.Status==RoomCatalog.StatusPending||(String.IsNullOrWhiteSpace(r.NewName)&&Plain(r.Name)==Plain(Unknown)))return KindUnknown;
+            if(String.IsNullOrWhiteSpace(r.NewName))return KindBlank;
+            if(Doubt(r.NewName)!=null)return KindDoubt;
+            if(r.Checked)return null;
+            var note=RoomSearch.Fold(r.Note??"");
+            if(note.Contains("tach")||note.Contains("vi tri cung ma"))return KindSplit;
+            if(Plain(r.Name)!=Plain(r.NewName))return KindEdited;
+            return KindUnchecked;
+        }
+        public static string Advice(RoomBlockInfo r)
+        {
+            switch(KindOf(r))
+            {
+                case KindMissing:return "Thêm dòng cho mã "+r.Id+" vào Excel (hoặc sửa Tên cũ cho đúng mã), rồi chạy Cập nhật phòng đã gắn.";
+                case KindBlank:return "Excel chưa có tên mới: điền tên mới, hoặc ghi (Chưa rõ) nếu chưa biết.";
+                case KindUnknown:return "Excel ghi chưa rõ: bổ sung tên mới trong Excel rồi chạy Cập nhật phòng đã gắn.";
+                case KindDoubt:return "Tên mới "+Doubt(r.NewName)+": xác nhận lại trong Excel, sửa xong thì tích Checked.";
+                case KindSplit:return "Kiểm tra từng phần tách đúng phòng trên mặt bằng (kéo block nếu cần), rồi tích Checked.";
+                case KindEdited:return "Tên hiển thị đã sửa tay khác tên mới Excel: giữ thì tích Checked, không thì sửa lại.";
+                case KindUnchecked:return "Xem lại trên mặt bằng rồi tích Checked.";
+                default:return null;
+            }
         }
     }
 

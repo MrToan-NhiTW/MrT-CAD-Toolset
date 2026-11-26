@@ -5,6 +5,8 @@ namespace MedGas2024.Core
         public bool CanPlace{get;set;}public string OldName{get;set;}public string NewName{get;set;}
         public string Handle{get;set;}public string Id{get;set;}public string Current{get;set;}public string After{get;set;}public string Status{get;set;}
         public string Action{get;set;}public string Layer{get;set;}public bool Ready{get;set;}
+        // Ready but drawn in the review colour, with the reason / suggested next step.
+        public bool Review{get;set;}public string Note{get;set;}
     }
     // Choices shown above the layer review; the command re-matches the drawing when they change.
     public sealed class RoomReviewChoices

@@ -44,7 +44,7 @@ namespace MedGas2024.Core
     public static class RoomNameMatcher
     {
         public const string ActionAdopt="Gắn trực tiếp",ActionLabel="Tạo nhãn riêng",ActionNone="—",
-            ActionKeep="Tạo block giữ tên cũ",ActionUpgrade="Đổi nhãn MTEXT cũ thành block",ActionBlock="Tạo block phòng (giữ chữ cũ)",ActionReplace="Thay chữ cũ bằng block",ActionOver="Tạo block (chữ cũ trong block giữ nguyên)";
+            ActionKeep="Tạo block giữ tên cũ",ActionUnknown="Tạo block (Chưa rõ)",ActionUpgrade="Đổi nhãn MTEXT cũ thành block",ActionBlock="Tạo block phòng (giữ chữ cũ)",ActionReplace="Thay chữ cũ bằng block",ActionOver="Tạo block (chữ cũ trong block giữ nguyên)";
         public static bool SingleLineSafe(string text)
         {
             return !String.IsNullOrWhiteSpace(text)&&text.Length<=255&&text.IndexOfAny(new[]{'\r','\n'})<0
@@ -110,10 +110,16 @@ namespace MedGas2024.Core
                     else if(splitRows&&options.Blocks&&open.Count>1&&!given)h.Status=open.Count+" vị trí nhưng "+rows.Count+" tên mới — chọn điểm riêng cho từng phòng";
                     else if(open.Count>1&&!given&&!options.AllowRepeats)h.Status=open.Count+" vị trí cùng mã trong DWG — bật «Áp dụng mọi vị trí trùng mã» hoặc chọn điểm riêng";
                     else if((h.Splits??new List<RoomEntry>{h.Entry}).Any(r=>attached.Contains(r.Id)&&(!options.AllowRepeats||direct.Contains(r.Id))))h.Status="ID đã gắn trong không gian này";
+                    else if(String.IsNullOrWhiteSpace(desired)&&options.Blocks&&newMode&&!String.IsNullOrEmpty(h.Entry.Written))
+                    {
+                        // Excel says the new name is not known yet: show that, with the plate name under it.
+                        h.Ready=true;h.Review=true;h.Action=ActionUnknown;h.Note="Excel ghi «"+h.Entry.Written+"» — bổ sung tên mới trong Excel";
+                        h.Status="Sẵn sàng — Excel ghi «"+h.Entry.Written+"», hiện "+RoomAttention.Unknown+" (cần kiểm tra)";
+                    }
                     else if(String.IsNullOrWhiteSpace(desired)&&options.Blocks&&options.KeepUnmatched&&newMode&&!String.IsNullOrWhiteSpace(h.Entry.OldName))
                     {
-                        h.Ready=true;h.Review=true;h.Action=ActionKeep;h.Note="Excel chưa rõ tên mới — giữ tên cũ, cần kiểm tra";
-                        h.Status="Sẵn sàng — Excel chưa rõ tên mới, giữ tên cũ (cần kiểm tra)";
+                        h.Ready=true;h.Review=true;h.Action=ActionKeep;h.Note="Excel để trống tên mới — giữ tên cũ, cần kiểm tra";
+                        h.Status="Sẵn sàng — Excel để trống tên mới, giữ tên cũ (cần kiểm tra)";
                     }
                     else if(String.IsNullOrWhiteSpace(desired))h.Status="Tên cần hiển thị đang trống";
                     else if(h.NeedsLabel&&!options.CreateLabels&&!options.Blocks)h.Status="Chữ trong block dùng chung — bật «Tạo nhãn riêng» để áp dụng";
@@ -138,6 +144,8 @@ namespace MedGas2024.Core
                             h.Status+=" (cần kiểm tra)";
                             h.Review=true;h.Note=open.Count+" vị trí cùng mã "+h.Text+" trong bản vẽ — cần kiểm tra";
                         }
+                        var doubt=newMode?RoomAttention.Doubt(h.Entry.NewName):null;
+                        if(doubt!=null&&!h.Review){h.Status+=" (tên mới "+doubt+", cần kiểm tra)";h.Review=true;h.Note="Tên mới "+doubt+" — xác nhận lại trong Excel";}
                         T old;if(h.Place!=null&&legacy.TryGetValue(h.Place,out old)){h.Supersedes=old;h.Action=ActionUpgrade;}
                     }
                 }

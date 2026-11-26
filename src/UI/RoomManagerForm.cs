@@ -25,7 +25,9 @@ namespace MedGas2024.UI
             pad=new NumericUpDown{Minimum=0,Maximum=10,DecimalPlaces=2,Increment=.1M,Width=60},radius=new NumericUpDown{Minimum=0,Maximum=10,DecimalPlaces=2,Increment=.1M,Width=60};
         readonly ComboBox mask=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Width=125},check=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Width=125},plate=new ComboBox{DropDownStyle=ComboBoxStyle.DropDownList,Width=125};
         readonly Label shown=new Label{AutoSize=true,Margin=new Padding(8,7,0,0)},state=new Label{Dock=DockStyle.Fill,AutoEllipsis=true};
-        const string FilterAll="Tất cả phòng",FilterCheck="Chưa Checked",FilterChanged="Đã sửa, chưa lưu";
+        const string FilterAll="Tất cả phòng",FilterAttention="Cần xử lý (mọi loại)",FilterCheck="Chưa Checked",FilterChanged="Đã sửa, chưa lưu";
+        // Filter list: all, attention, one entry per attention kind (with counts), unchecked, changed.
+        readonly List<string> filterKinds=new List<string>();
         static readonly CultureInfo Vietnamese=new CultureInfo("vi-VN");
         static void Field(FlowLayoutPanel p,string text,Control c){p.Controls.Add(new Label{Text=text,AutoSize=true,Margin=new Padding(6,7,3,0)});p.Controls.Add(c);}
         static void Guard(Action a){try{a();}catch(Exception e){MessageBox.Show(e.Message,"Mr.T quản lý phòng",MessageBoxButtons.OK,MessageBoxIcon.Information);}}
@@ -34,20 +36,24 @@ namespace MedGas2024.UI
         public RoomManagerForm(List<RoomBlockInfo> rows,IEnumerable<RoomBlockInfo> fromDrawing,string note)
         {
             UiTheme.Attach(this);Rows=rows;original=fromDrawing.ToDictionary(r=>r.Handle,r=>r.Copy(),StringComparer.OrdinalIgnoreCase);
-            Text="Mr.T Quản lý phòng | 2.0.2.8";Font=UiStyle.Body();Size=new Size(1360,800);MinimumSize=new Size(1000,600);StartPosition=FormStartPosition.CenterParent;
+            Text="Mr.T Quản lý phòng | 2.0.2.9";Font=UiStyle.Body();Size=new Size(1360,800);MinimumSize=new Size(1000,600);StartPosition=FormStartPosition.CenterParent;
             var root=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(12),ColumnCount=1,RowCount=6};
             foreach(int px in new[]{36,40,-1,74,46,30})root.RowStyles.Add(px<0?new RowStyle(SizeType.Percent,100):new RowStyle(SizeType.Absolute,px));
             Controls.Add(root);
             root.Controls.Add(new Label{Text="Quản lý phòng đã đặt",Font=UiStyle.Emphasis(17),Dock=DockStyle.Fill},0,0);
             var bar=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=false};
             Field(bar,"Tìm",query);Field(bar,"Hiện",filter);bar.Controls.Add(shown);
-            filter.Items.AddRange(new object[]{FilterAll,FilterCheck,FilterChanged});filter.SelectedIndex=0;
+            filter.Width=280;filter.Items.Add(FilterAll);filterKinds.Add(null);
+            filter.Items.Add(FilterAttention+" — "+rows.Count(r=>r.Attention!=null));filterKinds.Add(FilterAttention);
+            foreach(var kind in RoomAttention.Kinds){int n=rows.Count(r=>r.Attention==kind);if(n==0)continue;filter.Items.Add("   · "+kind+" — "+n);filterKinds.Add(kind);}
+            filter.Items.Add(FilterCheck);filterKinds.Add(FilterCheck);filter.Items.Add(FilterChanged);filterKinds.Add(FilterChanged);filter.SelectedIndex=0;
             new ToolTip().SetToolTip(query,"Gõ không dấu, nhiều từ; tìm trong mọi cột. -từ để loại. Bấm tiêu đề cột để sắp xếp.");
+            new ToolTip().SetToolTip(filter,"Cần xử lý: Excel ghi (Chưa rõ), trống tên mới, chưa có trong Excel, tên mới còn dấu ?/«chưa rõ»/«đã hủy», tách/trùng mã chưa kiểm tra, tên sửa tay khác Excel. Cột Đề xuất ghi việc nên làm tiếp.");
             root.Controls.Add(bar,0,1);
             UiStyle.Grid(grid);grid.ReadOnly=false;
             Action<string,string,int,bool> add=(prop,title,w,ro)=>grid.Columns.Add(new DataGridViewTextBoxColumn{DataPropertyName=prop,HeaderText=title,Width=w,ReadOnly=ro,SortMode=DataGridViewColumnSortMode.Automatic});
             add("Id","Mã phòng",90,true);add("Parent","Mã gốc",80,true);add("Name","Tên hiển thị",220,false);add("OldName","Tên cũ",110,false);add("NewName","Tên mới",180,false);
-            add("Status","Trạng thái",100,false);add("Note","Ghi chú",200,false);
+            add("Status","Trạng thái",100,false);add("Note","Ghi chú",200,false);add("Attention","Cần xử lý",130,true);add("Advice","Đề xuất",300,true);
             grid.Columns.Add(new DataGridViewCheckBoxColumn{DataPropertyName="Checked",HeaderText="Checked",Width=70,SortMode=DataGridViewColumnSortMode.Automatic,ToolTipText="Đã kiểm tra: màu bình thường. Bỏ tích: màu cần kiểm tra."});
             add("Layer","Layer",150,false);add("Height","Text height",80,false);add("MaxLines","Max lines",70,false);add("WidthFactor","Width factor",80,false);add("Width","Fixed width",85,false);
             var frameColumn=new DataGridViewComboBoxColumn{DataPropertyName="Frame",HeaderText="Frame",Width=140,FlatStyle=FlatStyle.Flat,SortMode=DataGridViewColumnSortMode.Automatic};frameColumn.Items.AddRange(RoomLabelStyle.Frames);grid.Columns.Add(frameColumn);
@@ -59,6 +65,7 @@ namespace MedGas2024.UI
                 if(e.RowIndex<0)return;var r=grid.Rows[e.RowIndex].DataBoundItem as RoomBlockInfo;if(r==null)return;
                 if(r.Changed)e.CellStyle.BackColor=Color.FromArgb(255,244,214);
                 if(grid.Columns[e.ColumnIndex].DataPropertyName=="Note"&&NeedsCheck(r))e.CellStyle.ForeColor=Color.FromArgb(190,30,30);
+                if((grid.Columns[e.ColumnIndex].DataPropertyName=="Attention"||grid.Columns[e.ColumnIndex].DataPropertyName=="Advice")&&r.Attention!=null)e.CellStyle.ForeColor=Color.FromArgb(176,32,32);
             };
             grid.CellValueChanged+=(s,e)=>{if(e.RowIndex<0)return;var r=grid.Rows[e.RowIndex].DataBoundItem as RoomBlockInfo;if(r!=null)Mark(r);};
             grid.CurrentCellDirtyStateChanged+=delegate{if(grid.IsCurrentCellDirty&&grid.CurrentCell is DataGridViewCheckBoxCell)grid.CommitEdit(DataGridViewDataErrorContexts.Commit);};
@@ -111,11 +118,14 @@ namespace MedGas2024.UI
         List<RoomBlockInfo> Selected(){return grid.SelectedRows.Cast<DataGridViewRow>().Select(x=>x.DataBoundItem as RoomBlockInfo).Where(x=>x!=null).ToList();}
         bool Keep(RoomBlockInfo r)
         {
-            if((string)filter.SelectedItem==FilterCheck&&!NeedsCheck(r))return false;
-            if((string)filter.SelectedItem==FilterChanged&&!r.Changed)return false;
-            return RoomSearch.Matches(query.Text,r.Id,r.Parent,r.Name,r.OldName,r.NewName,r.Status,r.Note,r.Layer,r.Handle,r.Space);
+            var kind=filter.SelectedIndex>=0&&filter.SelectedIndex<filterKinds.Count?filterKinds[filter.SelectedIndex]:null;
+            if(kind==FilterCheck&&!NeedsCheck(r))return false;
+            if(kind==FilterChanged&&!r.Changed)return false;
+            if(kind==FilterAttention&&r.Attention==null)return false;
+            if(kind!=null&&kind!=FilterCheck&&kind!=FilterChanged&&kind!=FilterAttention&&r.Attention!=kind)return false;
+            return RoomSearch.Matches(query.Text,r.Id,r.Parent,r.Name,r.OldName,r.NewName,r.Status,r.Note,r.Attention,r.Advice,r.Layer,r.Handle,r.Space);
         }
         void Refill(){GridSort.Bind(grid,Rows.Where(Keep).ToList());Count();}
-        void Count(){shown.Text="Hiển thị "+grid.Rows.Count+"/"+Rows.Count+" phòng · cần kiểm tra "+Rows.Count(NeedsCheck)+" · đã sửa "+Rows.Count(r=>r.Changed);}
+        void Count(){shown.Text="Hiển thị "+grid.Rows.Count+"/"+Rows.Count+" phòng · cần xử lý "+Rows.Count(r=>r.Attention!=null)+" · chưa Checked "+Rows.Count(NeedsCheck)+" · đã sửa "+Rows.Count(r=>r.Changed);}
     }
 }

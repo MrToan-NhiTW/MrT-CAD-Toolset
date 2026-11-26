@@ -21,6 +21,9 @@ namespace MedGas2024.Core
         public string Parent{get;set;}public bool ShowPlate{get;set;}
         public string Frame{get;set;}public double Pad{get;set;}public double Radius{get;set;}public bool Mask{get;set;}
         public bool Changed{get;set;}
+        // Why the room is not settled yet and the suggested next step (computed, not stored).
+        public string Attention{get{return RoomAttention.KindOf(this);}}
+        public string Advice{get{return RoomAttention.Advice(this);}}
         public RoomBlockInfo Copy(){return (RoomBlockInfo)MemberwiseClone();}
         public bool SameAs(RoomBlockInfo o)
         {
@@ -41,11 +44,11 @@ namespace MedGas2024.Core
             if(String.IsNullOrWhiteSpace(Layer))return "Layer đang trống.";
             return null;
         }
-        public static readonly string[] Columns={"Handle","Space","Mã phòng","Mã gốc","Tên hiển thị","Tên cũ","Tên mới","Trạng thái","Ghi chú","Checked","Layer","Text height","Max lines","Width factor","Fixed width","Frame","Padding (× Text height)","Corner radius (× Text height)","Wipeout","Show plate"};
+        public static readonly string[] Columns={"Handle","Space","Mã phòng","Mã gốc","Tên hiển thị","Tên cũ","Tên mới","Trạng thái","Ghi chú","Checked","Layer","Text height","Max lines","Width factor","Fixed width","Frame","Padding (× Text height)","Corner radius (× Text height)","Wipeout","Show plate","Cần xử lý","Đề xuất"};
         public string[] Cells()
         {
             var c=CultureInfo.InvariantCulture;
-            return new[]{Handle,Space,Id,Parent,Name,OldName,NewName,Status,Note,Checked?"Yes":"No",Layer,Height.ToString("0.#####",c),MaxLines.ToString(c),WidthFactor.ToString("0.###",c),Width.ToString("0.#####",c),Frame,Pad.ToString("0.##",c),Radius.ToString("0.##",c),Mask?"Yes":"No",ShowPlate?"Yes":"No"};
+            return new[]{Handle,Space,Id,Parent,Name,OldName,NewName,Status,Note,Checked?"Yes":"No",Layer,Height.ToString("0.#####",c),MaxLines.ToString(c),WidthFactor.ToString("0.###",c),Width.ToString("0.#####",c),Frame,Pad.ToString("0.##",c),Radius.ToString("0.##",c),Mask?"Yes":"No",ShowPlate?"Yes":"No",Attention??"",Advice??""};
         }
     }
 

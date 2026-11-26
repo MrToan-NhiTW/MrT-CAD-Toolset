@@ -1,3 +1,12 @@
+# Bàn giao 2.0.2.9
+
+Cùng nhánh PR #7. Bộ cài **releases/MrT_CAD_Toolset_2.0.2.9_Setup.exe**, ProductCode `{EB8AD663-5F6D-416A-841D-898CCF46CC01}`, SHA-256 **8A0552DC8D3B5FE3354FACC73247C4668E2DC05D6B4223DB70EB1DABA2AB15C0**.
+
+- **(Chưa rõ) khác ô trống**: `RoomEntry.Written` giữ chữ Excel ghi thay tên mới. "(Chưa rõ)"/"?" → trạng thái Chưa rõ tên mới, block hiện **(CHƯA RÕ)** + dòng thẻ TEN_CU (`RoomRules.Label`, `RoomRules.ForcePlate`, `ActionUnknown`), không cần tùy chọn giữ phòng chưa có. Ô trống → trạng thái mới **Trống tên mới** (`StatusBlank`), giữ tên cũ.
+- **Màu cần kiểm tra**: (Chưa rõ), trống, chưa có trong Excel và tên mới chưa chắc (`RoomAttention.Doubt`: dấu ?, "chưa rõ", "chưa có tên", "đã hủy") luôn tô Review color và ghi chú đề xuất, kể cả đặt tay (`CreateRoomBlock`). `RoomService.Apply(db,plan,reviewColor)` áp cùng quy tắc cho block đã đặt; khi Excel có tên thật, ghi chú tự động đổi thành "Đã có tên mới từ Excel", vẫn giữ màu đến khi tích Checked.
+- **Cần xử lý / Đề xuất**: `RoomAttention.KindOf/Advice` phân loại phòng đã đặt (Excel ghi chưa rõ, trống, chưa có trong Excel, tên chưa chắc, tách/trùng mã, sửa tay khác Excel, chưa Checked). Quản lý phòng có bộ lọc theo từng loại kèm số lượng, cột Cần xử lý và Đề xuất (cũng có trong Excel xuất). Danh sách Excel có ô "Chỉ dòng cần xử lý" và cột Đề xuất; bảng xem trước có lọc "Sẵn sàng nhưng cần kiểm tra"; Thông tin phòng có chip và dòng Đề xuất.
+- **Kiểm tra**: build 0 FAIL; native PASS (cập nhật (Chưa rõ) → (CHƯA RÕ) đỏ + dòng thẻ, rồi có tên thật); đóng gói PASS. Bản sao tầng 4 với Excel 26/11: 480, 481, 482, 418B đổi thành (CHƯA RÕ) đỏ có dòng thẻ (ảnh in đã xem); còn 7 phòng chưa có trong Excel, 14 tách/trùng mã chưa Checked. Chưa thử trong AutoCAD thật.
+
 # Bàn giao 2.0.2.8
 
 Cùng nhánh PR #7. Bộ cài **releases/MrT_CAD_Toolset_2.0.2.8_Setup.exe**, ProductCode `{9F6BE757-F1D6-40E0-B166-0D08335FC27F}`, SHA-256 **F242A48897596F2740A16571ECAFE41E1F034946012D65E681E0223FB3FBCDA3**.

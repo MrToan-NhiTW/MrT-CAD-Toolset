@@ -80,7 +80,10 @@ public static class RoomUITests
             manager.ShowInTaskbar=false;manager.StartPosition=FormStartPosition.Manual;manager.Left=-20000;manager.Show();Application.DoEvents();
             var grid=Controls<DataGridView>(manager).Single();
             Check(grid.Rows.Count==2&&grid.Columns.Cast<DataGridViewColumn>().Any(c=>c.HeaderText=="Padding (× Text height)")&&grid.Columns.Cast<DataGridViewColumn>().All(c=>c.SortMode==DataGridViewColumnSortMode.Automatic),"Manager lists placed rooms with sortable columns in Text height terms");
-            var filter=Controls<ComboBox>(manager).First(c=>c.Items.Contains("Chưa Checked"));filter.SelectedItem="Chưa Checked";Check(grid.Rows.Count==1,"Manager filter shows rooms not yet Checked");filter.SelectedIndex=0;
+            var filter=Controls<ComboBox>(manager).First(c=>c.Items.Contains("Chưa Checked"));filter.SelectedItem="Chưa Checked";Check(grid.Rows.Count==1,"Manager filter shows rooms not yet Checked");
+            Check(filter.Items.Cast<string>().Any(x=>x.StartsWith("Cần xử lý (mọi loại) — 1"))&&filter.Items.Cast<string>().Any(x=>x.Contains(RoomAttention.KindSplit+" — 1"))&&!filter.Items.Cast<string>().Any(x=>x.Contains(RoomAttention.KindUnknown)),"Manager offers a Cần xử lý filter with one entry per kind found");
+            filter.SelectedIndex=1;Check(grid.Rows.Count==1&&((RoomBlockInfo)grid.Rows[0].DataBoundItem).Id=="410-1"&&grid.Columns.Cast<DataGridViewColumn>().Any(c=>c.HeaderText=="Đề xuất")&&((RoomBlockInfo)grid.Rows[0].DataBoundItem).Advice.Contains("Checked"),"Cần xử lý lists the unsettled room with a suggested next step");
+            filter.SelectedIndex=0;
             grid.ClearSelection();foreach(DataGridViewRow r in grid.Rows)r.Selected=true;
             ((NumericUpDown)Field(manager,"height")).Value=300;((ComboBox)Field(manager,"frame")).SelectedItem=RoomLabelStyle.FrameSlot;((ComboBox)Field(manager,"mask")).SelectedItem="No";
             ((NumericUpDown)Field(manager,"lines")).Value=2;((NumericUpDown)Field(manager,"factor")).Value=.85M;((ComboBox)Field(manager,"check")).SelectedItem="Yes";

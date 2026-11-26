@@ -380,6 +380,9 @@ namespace MedGas2024.Engine
         static ObjectId CreateRoomBlock(Database db,Transaction tr,BlockTableRecord space,RoomEntry entry,bool newMode,RoomLabelStyle style,
             Tuple<ObjectId,ObjectId> target,ObjectId def,Point3d center,Vector3d direction,Vector3d normal,string source,string oldText,bool review=false,string note=null,string status=null)
         {
+            // Rooms Excel has not settled (unknown, blank, not listed, unsure name) are always drawn for review.
+            var advice=newMode?RoomAttention.Advice(entry):null;
+            if(advice!=null){review=true;if(String.IsNullOrEmpty(note))note=advice;}
             short color=(short)(review?style.ReviewColor:style.Color);
             var statusText=String.IsNullOrEmpty(status)?Status(entry):status;
             string display=RoomRules.Label(entry,newMode,style.Upper);
@@ -410,7 +413,7 @@ namespace MedGas2024.Engine
                 Source=source,Upper=style.Upper,FrameShape=style.Frame==RoomLabelStyle.FrameNone?null:style.Frame,
                 FramePad=style.Pad,FrameRadius=style.Radius,Mask=style.Mask,Status=statusText,
                 LayoutSet=true,MaxLines=style.MaxLines,WidthFactor=style.WidthFactor,FixedWidth=style.Width,ReviewSet=true,Review=review,
-                Parent=parent,ShowPlate=style.ShowPlate};
+                Parent=parent,ShowPlate=style.ShowPlate||RoomRules.ForcePlate(entry,newMode)};
             LayoutPlate(db,tr,br,name,tag);
             if(style.Frame!=RoomLabelStyle.FrameNone||style.Mask)UpdateDecor(db,tr,br,name,tag);
             Save(name,tr,tag);
@@ -418,15 +421,19 @@ namespace MedGas2024.Engine
         }
 
         // After a name switch: refresh the other attributes and redraw the frame and wipeout.
-        static void RefreshRoomBlock(Database db,Transaction tr,AttributeReference name,RoomTag tag,RoomEntry entry)
+        // note: new GHI_CHU (null keeps it); color: review colour to apply (0 keeps the colour).
+        static void RefreshRoomBlock(Database db,Transaction tr,AttributeReference name,RoomTag tag,RoomEntry entry,string note=null,int color=0)
         {
             var br=tr.GetObject(name.OwnerId,OpenMode.ForRead) as BlockReference;
             if(br==null)return;
+            if(color>0&&br.ColorIndex!=color){br.UpgradeOpen();br.ColorIndex=(short)color;}
+            if(color>0&&name.Color!=br.Color){if(!name.IsWriteEnabled)name.UpgradeOpen();name.Color=br.Color;}
             foreach(ObjectId id in br.AttributeCollection)
             {
                 var ar=tr.GetObject(id,OpenMode.ForRead) as AttributeReference;if(ar==null||ar.ObjectId==name.ObjectId)continue;
-                string value=ar.Tag==TagNew?entry.NewName:ar.Tag==TagStatus&&!String.IsNullOrEmpty(entry.Status)?entry.Status:null;
+                string value=ar.Tag==TagNew?entry.NewName:ar.Tag==TagStatus&&!String.IsNullOrEmpty(entry.Status)?entry.Status:ar.Tag==TagNote?note:null;
                 if(value!=null&&ar.TextString!=value){ar.UpgradeOpen();ar.TextString=value;}
+                if(color>0&&ar.Color!=br.Color){ar.UpgradeOpen();ar.Color=br.Color;}
             }
             Relayout(db,name,tag.LastText,tag);
             if(String.IsNullOrEmpty(tag.Parent))tag.Parent=entry.SplitOf??RoomCatalog.ParentOf(tag.Id,tag.Status);
@@ -522,7 +529,7 @@ namespace MedGas2024.Engine
             {
                 var target=ResolveLabelTarget(db,tr,style);var def=EnsureRoomBlock(db,tr,target.Item2);
                 var space=(BlockTableRecord)tr.GetObject(db.CurrentSpaceId,OpenMode.ForWrite);
-                var id=CreateRoomBlock(db,tr,space,row,newMode,style,target,def,point,direction,normal,null,null);
+                var id=CreateRoomBlock(db,tr,space,row,newMode,style,target,def,point,direction,normal,null,null,false,null,null);
                 tr.Commit();return id;
             }
         }

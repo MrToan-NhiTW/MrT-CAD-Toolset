@@ -61,6 +61,7 @@ namespace MedGas2024.UI
             string status=b!=null?b.Status:t!=null?t.Status:null;
             if(!String.IsNullOrWhiteSpace(status)){Color back,fore;StatusColors(status,out back,out fore);chips.Controls.Add(Chip(status,back,fore));}
             if(b!=null)chips.Controls.Add(b.Checked?Chip("✓ Đã kiểm tra",Color.FromArgb(223,242,227),Color.FromArgb(22,120,52)):Chip("! Cần kiểm tra",Color.FromArgb(253,228,228),Color.FromArgb(176,32,32)));
+            if(b!=null&&b.Attention!=null)chips.Controls.Add(Chip("Cần xử lý: "+b.Attention,Color.FromArgb(253,228,228),Color.FromArgb(176,32,32)));
             if(!String.IsNullOrWhiteSpace(info.Kind))chips.Controls.Add(Chip(info.Kind,Color.FromArgb(236,236,236),Color.FromArgb(80,80,80)));
             hero.Controls.Add(chips);root.Controls.Add(hero,0,0);
             var body=new Panel{Dock=DockStyle.Fill,AutoScroll=true,BackColor=UiTheme.Canvas};
@@ -73,7 +74,8 @@ namespace MedGas2024.UI
                     "Mã gốc",b!=null?b.Parent:t.Parent,
                     "Tên cũ (thẻ trên tường)",b!=null?b.OldName:t.OldName,
                     "Tên mới (Excel)",b!=null?b.NewName:t.NewName,
-                    "Ghi chú",b!=null?b.Note:null)));
+                    "Ghi chú",b!=null?b.Note:null,
+                    "Đề xuất",b!=null?b.Advice:null)));
             }
             if(b!=null)
             {

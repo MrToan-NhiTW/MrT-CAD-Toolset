@@ -47,7 +47,19 @@ public static class RoomRulesTests
         var keep=new RoomMatchOptions{Blocks=true,CreateLabels=true,KeepUnmatched=true};
         var unknown=Shared("482","4/1");var later=Shared("001","4/2");RoomNameMatcher.Match(new[]{unknown,later},pending,true,keep);
         Check(unknown.Ready&&unknown.Review&&unknown.Action==RoomNameMatcher.ActionKeep&&unknown.Entry.Status==RoomCatalog.StatusNotInExcel&&RoomRules.Label(unknown.Entry,true,true)=="482","Text missing from Excel gets a block with its old name, flagged");
-        Check(later.Ready&&later.Review&&RoomRules.Label(later.Entry,true,true)=="001","A room whose new name is not decided keeps its old name, flagged");
+        Check(later.Ready&&later.Review&&later.Action==RoomNameMatcher.ActionUnknown&&RoomRules.Label(later.Entry,true,true)=="(CHƯA RÕ)"&&RoomRules.ForcePlate(later.Entry,true)&&later.Note.Contains("(Chưa rõ)"),"Excel (Chưa rõ) shows (CHƯA RÕ) in red with the plate name under it");
+        var noKeep=Shared("001","4/3");RoomNameMatcher.Match(new[]{noKeep},pending,true,new RoomMatchOptions{Blocks=true,CreateLabels=true});
+        Check(noKeep.Ready&&noKeep.Review,"Excel (Chưa rõ) is placed even when rooms missing from Excel are not kept");
+        var blanks=RoomCatalog.Build(new[]{new RoomEntry{Id="005",OldName="005",NewName=""},new RoomEntry{Id="006",OldName="006",NewName="(Kho Chưa rõ)"},new RoomEntry{Id="007",OldName="007",NewName="(Phòng máy chủ?)"},new RoomEntry{Id="008",OldName="008",NewName="Đã hủy ?"},new RoomEntry{Id="009",OldName="009",NewName="Kho chứa vật tư"}});
+        Check(blanks.Find("005").Status==RoomCatalog.StatusBlank&&RoomRules.Label(blanks.Find("005"),true,true)=="005"&&!RoomRules.ForcePlate(blanks.Find("005"),true)&&blanks.Find("005").Advice.Contains("trống"),"A blank new name keeps the old name and is listed as blank");
+        Check(blanks.Find("006").Advice!=null&&blanks.Find("007").Advice!=null&&blanks.Find("008").Advice!=null&&blanks.Find("009").Advice==null&&blanks.Find("003")==null,"Unsure new names (chưa rõ inside, ?, đã hủy) are suggested for a check; a normal name is not");
+        var blank=Shared("005","5/1");var unsure=Shared("007","5/2");var normal=Shared("009","5/3");RoomNameMatcher.Match(new[]{blank,unsure,normal},blanks,true,keep);
+        Check(blank.Ready&&blank.Review&&blank.Action==RoomNameMatcher.ActionKeep&&unsure.Ready&&unsure.Review&&unsure.Note.Contains("?")&&normal.Ready&&!normal.Review,"Blank and unsure names are drawn red; a normal name is not");
+        Func<string,string,string,bool,string,string> kind=(status,name,next,ok,note)=>RoomAttention.KindOf(new RoomBlockInfo{Status=status,Name=name,NewName=next,Checked=ok,Note=note});
+        Check(kind(RoomCatalog.StatusPending,"(CHƯA RÕ)","",true,"")==RoomAttention.KindUnknown&&kind(RoomCatalog.StatusBlank,"005","",false,"")==RoomAttention.KindBlank&&
+            kind(RoomCatalog.StatusNotInExcel,"417A","",false,"")==RoomAttention.KindMissing&&kind(RoomCatalog.StatusRename,"(PHÒNG MÁY CHỦ?)","(Phòng máy chủ?)",true,"")==RoomAttention.KindDoubt&&
+            kind(RoomCatalog.StatusSplit,"KHO","Kho",false,"Tách 402: gán vị trí 1/2")==RoomAttention.KindSplit&&kind(RoomCatalog.StatusRename,"KHO A","Kho B",false,"")==RoomAttention.KindEdited&&
+            kind(RoomCatalog.StatusRename,"KHO","Kho",false,"")==RoomAttention.KindUnchecked&&kind(RoomCatalog.StatusRename,"KHO","Kho",true,"")==null,"Placed rooms are sorted into attention kinds; a checked normal room needs nothing");
         RoomNameMatcher.Match(new[]{unknown},pending,true,blocks);Check(!unknown.Ready&&unknown.Status.StartsWith("Thiếu ánh xạ"),"Without the option missing rooms stay listed only");
         var tagged=new RoomNameMatch{Text="482",Tag="482",Blocked="Đã gắn ID"};RoomNameMatcher.Match(new[]{Shared("482","4/1"),tagged},pending,true,keep);
         Check(!RoomNameMatcher.Match(new[]{Shared("482","4/1"),tagged},pending,true,keep).Any(h=>h.Ready),"A kept room is not created twice");

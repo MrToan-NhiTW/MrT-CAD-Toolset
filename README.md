@@ -1,6 +1,6 @@
 # Mr.T CAD Toolset
 
-Add-in cho AutoCAD 2024 x64. Bản thử **2.0.2.8** kế thừa 2.0.2.2. [Tải bộ cài offline](releases/MrT_CAD_Toolset_2.0.2.8_Setup.exe).
+Add-in cho AutoCAD 2024 x64. Bản thử **2.0.2.9** kế thừa 2.0.2.2. [Tải bộ cài offline](releases/MrT_CAD_Toolset_2.0.2.9_Setup.exe).
 
 ## Bắt đầu
 

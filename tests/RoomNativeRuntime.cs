@@ -388,7 +388,18 @@ public static class RoomNativeRuntime
             try{var pe=plate.GeometricExtents;Check(pe.MinPoint.Y>frame.GeometricExtents.MinPoint.Y&&pe.MinPoint.X>frame.GeometricExtents.MinPoint.X&&pe.MaxPoint.X<frame.GeometricExtents.MaxPoint.X,"The plate text lies fully inside the frame");}
             catch(Autodesk.AutoCAD.Runtime.Exception){}
         }
-        output.Add("PASS: room blocks — new layer, height/width, upper case, frame+group, replace old text, split, rerun, switch, wipeout, manager edits, MA_GOC, plate line, stable split parts.");
+        // Excel now writes (Chưa rõ) for 601: the block shows (CHƯA RÕ), turns red, shows the plate name and gets the advice as note.
+        var unknownExcel=RoomCatalog.Build(new[]{new RoomEntry{Id="601",OldName="601",NewName="(Chưa rõ)"}});
+        var toUnknown=RoomService.Inspect(db,unknownExcel,true);var u601=toUnknown.Rows.Single(x=>x.RoomId=="601");
+        Check(u601.Ready&&String.Equals(RoomLayout.Plain(u601.After),"(CHƯA RÕ)",StringComparison.CurrentCultureIgnoreCase),"Update offers (CHƯA RÕ) for a room Excel marks unknown");
+        RoomService.Apply(db,toUnknown,1);
+        var i601=RoomService.ListRoomBlocks(db).Single(x=>x.Id=="601");
+        Check(String.Equals(RoomLayout.Plain(i601.Name),"(CHƯA RÕ)",StringComparison.CurrentCultureIgnoreCase)&&i601.Status==RoomCatalog.StatusPending&&!i601.Checked&&i601.Color==1&&i601.ShowPlate&&i601.Attention==RoomAttention.KindUnknown&&(i601.Note??"").StartsWith("Excel ghi"),"After the update 601 shows (CHƯA RÕ) in red with the plate line and a note");
+        var named=RoomCatalog.Build(new[]{new RoomEntry{Id="601",OldName="601",NewName="Kho dịch truyền"}});
+        RoomService.Apply(db,RoomService.Inspect(db,named,true),1);
+        i601=RoomService.ListRoomBlocks(db).Single(x=>x.Id=="601");
+        Check(String.Equals(RoomLayout.Plain(i601.Name),"Kho dịch truyền",StringComparison.CurrentCultureIgnoreCase)&&!i601.Checked&&(i601.Note??"").StartsWith("Đã có tên mới"),"When Excel later gives the name, the block takes it and stays red until Checked");
+        output.Add("PASS: room blocks — new layer, height/width, upper case, frame+group, replace old text, split, rerun, switch, wipeout, manager edits, MA_GOC, plate line, stable split parts, (Chưa rõ) update.");
     }
     // UNDO check on the active drawing: FIX builds a block with 515, APPLY labels it in its
     // own command, the script runs UNDO 1, CHECK expects the block kept and the label gone.

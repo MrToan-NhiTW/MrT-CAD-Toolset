@@ -119,10 +119,10 @@ namespace MedGas2024.Plugin
                     }
                 };
                 Action<RoomCatalog,bool> update=(catalog,mode)=>{
-                    var plan=RoomService.Inspect(doc.Database,catalog,mode);var rows=plan.Rows.Select(x=>new RoomReviewRow{Handle=x.Id.Handle.ToString(),Id=x.RoomId,Current=x.Current,After=x.After,Status=x.Reason}).ToList();
+                    var plan=RoomService.Inspect(doc.Database,catalog,mode);var rows=plan.Rows.Select(x=>{var advice=mode&&x.Source!=null?RoomAttention.Advice(x.Source):null;return new RoomReviewRow{Handle=x.Id.Handle.ToString(),Id=x.RoomId,Current=x.Current,After=x.After,Status=x.Reason,Ready=x.Ready,Review=x.Ready&&advice!=null,Note=advice};}).ToList();
                     int ready=plan.Rows.Count(x=>x.Ready),skipped=plan.Rows.Count-ready;
                     string summary="Phạm vi: các phòng Mr.T trực tiếp trong Model, Layout và thuộc tính đã gắn của từng block. Nguồn: "+(catalog==null?"tên đã lưu trong DWG":"danh sách Excel vừa nạp")+". Hợp lệ: "+ready+"; bỏ qua: "+skipped+". "+(catalog!=null&&catalog.Problems.Count>0?"Excel có "+catalog.Problems.Count+" ghi chú/cảnh báo; xem lại trước khi áp dụng.":"");
-                    using(var review=new RoomReviewForm(rows,summary)){if(AcApp.ShowModalDialog(review)!=System.Windows.Forms.DialogResult.OK)return;using(var locked=doc.LockDocument()){int n=RoomService.Apply(doc.Database,plan);doc.Editor.Regen();doc.Editor.WriteMessage("\nMr.T phòng: đã cập nhật "+n+" đối tượng; bỏ qua "+skipped+". UNDO để hoàn tác.\n");System.Windows.Forms.MessageBox.Show("Đã cập nhật "+n+" đối tượng; bỏ qua "+skipped+". Dùng UNDO nếu cần.","Mr.T tên phòng");}}
+                    using(var review=new RoomReviewForm(rows,summary)){if(AcApp.ShowModalDialog(review)!=System.Windows.Forms.DialogResult.OK)return;using(var locked=doc.LockDocument()){int n=RoomService.Apply(doc.Database,plan,RoomSettings.Load(RoomSettings.DefaultPath).Label.Valid().ReviewColor);doc.Editor.Regen();doc.Editor.WriteMessage("\nMr.T phòng: đã cập nhật "+n+" đối tượng; bỏ qua "+skipped+". UNDO để hoàn tác.\n");System.Windows.Forms.MessageBox.Show("Đã cập nhật "+n+" đối tượng; bỏ qua "+skipped+". Dùng UNDO nếu cần.","Mr.T tên phòng");}}
                 };
                 Func<RoomEntry,bool,string,RoomLabelStyle,bool> find=(row,mode,source,look)=>{
                     var space=doc.Database.CurrentSpaceId;
@@ -169,9 +169,9 @@ namespace MedGas2024.Plugin
                         c.CanHide=source!=null&&source!="0"&&!String.Equals(source,look.Layer,StringComparison.OrdinalIgnoreCase)&&ready.Count>0&&kept.All(h=>String.Equals(h.StoredLayer,source,StringComparison.OrdinalIgnoreCase));
                         var rows=preview.Where(h=>h.Tag==null||h.OnSourceLayer||catalog.Find(h.Tag)!=null).Select(h=>new RoomReviewRow{
                             OldName=h.Entry==null?"":h.Entry.OldName,NewName=(h.Splits!=null&&h.Splits.Count>1)||h.Entry==null?(h.ExcelTargets??""):h.Entry.NewName,
-                            CanPlace=h.Entry!=null&&!String.IsNullOrWhiteSpace(RoomRules.Desired(h.Entry,mode)),
+                            CanPlace=h.Entry!=null&&!String.IsNullOrWhiteSpace(RoomRules.Label(h.Entry,mode,false)),Review=h.Ready&&h.Review,Note=h.Note??(h.Entry!=null&&mode?RoomAttention.Advice(h.Entry):null),
                             Handle=h.Id.IsNull?"":h.Address,Id=h.Splits!=null?String.Join(", ",h.Splits.Select(r=>r.Id)):h.Entry==null?h.Tag:h.Entry.Id,Current=h.Text,Layer=h.Layer,
-                            After=h.Ready?(h.Splits!=null?String.Join(" | ",h.Splits.Select(r=>RoomRules.Display(r,mode,look.Upper))):RoomRules.Display(h.Entry,mode,look.Upper)):"",
+                            After=h.Ready?(h.Splits!=null?String.Join(" | ",h.Splits.Select(r=>RoomRules.Label(r,mode,look.Upper))):RoomRules.Label(h.Entry,mode,look.Upper)):"",
                             Action=h.Action,Ready=h.Ready,Status=h.Status}).ToList();
                         int blocks=ready.Values.Sum(h=>h.Splits==null?1:h.Splits.Count),replaced=ready.Values.Count(h=>h.Direct&&look.ReplaceOld);
                         int missing=preview.Count(h=>h.Id.IsNull),blocked=preview.Count(h=>!h.Id.IsNull&&h.Tag==null&&!h.Ready),review=ready.Values.Where(h=>h.Review).Sum(h=>h.Splits==null?1:h.Splits.Count);
