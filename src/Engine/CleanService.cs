@@ -36,7 +36,7 @@ namespace MedGas2024.Engine
         }
     }
 
-    // Clean-up steps added to MRTZ0PL in 2.0.3.0: object Lineweight → ByLayer, OVERKILL, PURGE.
+    // Drawing Cleanup steps (MRTCLEAN): object Lineweight → ByLayer or 0.00 mm, polyline width → 0, OVERKILL, PURGE.
     public static class CleanService
     {
         const string KindBlock="block",KindLayer="layer",KindLinetype="linetype",KindTextStyle="kiểu chữ",KindDimStyle="kiểu kích thước",
@@ -52,19 +52,21 @@ namespace MedGas2024.Engine
 
         // ---------- Lineweight → ByLayer ----------
         public static List<ObjectId> LineweightTargets(Database db,IEnumerable<ObjectId> ids){return LineweightTargets(db,ids,ObjectId.Null);}
-        public static List<ObjectId> LineweightTargets(Database db,IEnumerable<ObjectId> ids,ObjectId editing)
+        public static List<ObjectId> LineweightTargets(Database db,IEnumerable<ObjectId> ids,ObjectId editing){return LineweightTargets(db,ids,editing,LineWeight.ByLayer);}
+        public static List<ObjectId> LineweightTargets(Database db,IEnumerable<ObjectId> ids,ObjectId editing,LineWeight target)
         {
             var list=new List<ObjectId>();
             using(var tr=db.TransactionManager.StartOpenCloseTransaction())
                 foreach(var id in ids.Where(x=>!x.IsNull&&x.IsValid&&!x.IsErased).Distinct())
                 {
                     var e=tr.GetObject(id,OpenMode.ForRead) as Entity;
-                    if(e!=null&&e.LineWeight!=LineWeight.ByLayer&&Usable(tr,e,editing))list.Add(id);
+                    if(e!=null&&e.LineWeight!=target&&Usable(tr,e,editing))list.Add(id);
                 }
             return list;
         }
         public static int SetLineweightByLayer(Database db,IEnumerable<ObjectId> ids){return SetLineweightByLayer(db,ids,ObjectId.Null);}
-        public static int SetLineweightByLayer(Database db,IEnumerable<ObjectId> ids,ObjectId editing)
+        public static int SetLineweightByLayer(Database db,IEnumerable<ObjectId> ids,ObjectId editing){return SetLineweight(db,ids,editing,LineWeight.ByLayer);}
+        public static int SetLineweight(Database db,IEnumerable<ObjectId> ids,ObjectId editing,LineWeight target)
         {
             int n=0;
             using(var tr=db.TransactionManager.StartTransaction())
@@ -72,8 +74,52 @@ namespace MedGas2024.Engine
                 foreach(var id in ids.Where(x=>!x.IsNull&&x.IsValid&&!x.IsErased).Distinct())
                 {
                     var e=tr.GetObject(id,OpenMode.ForRead) as Entity;
-                    if(e==null||e.LineWeight==LineWeight.ByLayer||!Usable(tr,e,editing))continue;
-                    e.UpgradeOpen();e.LineWeight=LineWeight.ByLayer;n++;
+                    if(e==null||e.LineWeight==target||!Usable(tr,e,editing))continue;
+                    e.UpgradeOpen();e.LineWeight=target;n++;
+                }
+                tr.Commit();
+            }
+            return n;
+        }
+
+        // ---------- Polyline width → 0 ----------
+        static bool Wide(Transaction tr,Entity e)
+        {
+            var pl=e as Polyline;
+            if(pl!=null)return Enumerable.Range(0,pl.NumberOfVertices).Any(i=>pl.GetStartWidthAt(i)!=0||pl.GetEndWidthAt(i)!=0);
+            var p2=e as Polyline2d;
+            if(p2!=null)return p2.DefaultStartWidth!=0||p2.DefaultEndWidth!=0||p2.Cast<ObjectId>().Any(v=>{var x=(Vertex2d)tr.GetObject(v,OpenMode.ForRead);return x.StartWidth!=0||x.EndWidth!=0;});
+            return false;
+        }
+        // Polylines with any width, except dots (zero length with width, which would vanish).
+        public static List<ObjectId> WidthTargets(Database db,IEnumerable<ObjectId> ids,ObjectId editing,out int dots)
+        {
+            var list=new List<ObjectId>();dots=0;
+            using(var tr=db.TransactionManager.StartOpenCloseTransaction())
+                foreach(var id in ids.Where(x=>!x.IsNull&&x.IsValid&&!x.IsErased).Distinct())
+                {
+                    var e=tr.GetObject(id,OpenMode.ForRead) as Entity;
+                    if(e==null||!(e is Polyline||e is Polyline2d)||!Usable(tr,e,editing))continue;
+                    bool wide;try{wide=Wide(tr,e);}catch(Autodesk.AutoCAD.Runtime.Exception){continue;}
+                    if(!wide)continue;
+                    if(Dot(e)){dots++;continue;}
+                    list.Add(id);
+                }
+            return list;
+        }
+        public static int SetWidthZero(Database db,IEnumerable<ObjectId> ids,ObjectId editing)
+        {
+            int dots;var targets=WidthTargets(db,ids,editing,out dots);int n=0;
+            using(var tr=db.TransactionManager.StartTransaction())
+            {
+                foreach(var id in targets)
+                {
+                    var e=(Entity)tr.GetObject(id,OpenMode.ForWrite);
+                    var pl=e as Polyline;
+                    if(pl!=null){for(int i=0;i<pl.NumberOfVertices;i++){pl.SetStartWidthAt(i,0);pl.SetEndWidthAt(i,0);}n++;continue;}
+                    var p2=(Polyline2d)e;p2.DefaultStartWidth=0;p2.DefaultEndWidth=0;
+                    foreach(ObjectId v in p2){var x=(Vertex2d)tr.GetObject(v,OpenMode.ForWrite);x.StartWidth=0;x.EndWidth=0;}
+                    n++;
                 }
                 tr.Commit();
             }

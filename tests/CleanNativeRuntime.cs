@@ -10,7 +10,7 @@ using MedGas2024.Core;
 using MedGas2024.Engine;
 using CoreApp=Autodesk.AutoCAD.ApplicationServices.Core.Application;
 [assembly:CommandClass(typeof(CleanNativeRuntime))]
-// MRTZ0PL clean-up (from 2.0.3.0) in AutoCAD Core Console: Z=0 + LINE→polyline, Lineweight ByLayer,
+// Drawing Cleanup (MRTCLEAN, from 2.0.3.0) in AutoCAD Core Console: Z=0 + LINE→polyline, Lineweight ByLayer,
 // OVERKILL, PURGE keeping the Mr.T standard, all undone by one UNDO.
 public static class CleanNativeRuntime
 {
@@ -138,6 +138,39 @@ public static class CleanNativeRuntime
             Log("RESULT: PASS UNDO");
         }
         catch(System.Exception ex){Log("RESULT: FAIL UNDO — "+ex.Message);}
+    }
+
+    // Step 3 choices: Lineweight 0.00 mm, Global width 0 (tapered and constant width), dots kept.
+    [CommandMethod("MRTCLEANWIDTH",CommandFlags.Modal)]public static void Widths()
+    {
+        var db=HostApplicationServices.WorkingDatabase;
+        try
+        {
+            var ids=new List<ObjectId>();
+            using(var tr=db.TransactionManager.StartTransaction())
+            {
+                var ms=(BlockTableRecord)tr.GetObject(SymbolUtilityServices.GetBlockModelSpaceId(db),OpenMode.ForWrite);
+                Func<Entity,Entity> add=e=>{e.SetDatabaseDefaults(db);ids.Add(ms.AppendEntity(e));tr.AddNewlyCreatedDBObject(e,true);return e;};
+                var wide=new Polyline();wide.AddVertexAt(0,new Point2d(0,500),0,0,0);wide.AddVertexAt(1,new Point2d(100,500),0,0,0);wide.ConstantWidth=3;add(wide).LineWeight=LineWeight.LineWeight050;
+                var taper=new Polyline();taper.AddVertexAt(0,new Point2d(0,520),0,0,5);taper.AddVertexAt(1,new Point2d(100,520),0,5,0);add(taper);
+                var dot=new Polyline();dot.AddVertexAt(0,new Point2d(300,520),0,0,0);dot.AddVertexAt(1,new Point2d(300,520),0,0,0);dot.ConstantWidth=2;add(dot);
+                add(new Line(new Point3d(0,540,0),new Point3d(100,540,0)));
+                tr.Commit();
+            }
+            int dots;
+            Check(CleanService.WidthTargets(db,ids,ObjectId.Null,out dots).Count==2&&dots==1,"Two polylines with width are found, the dot is kept");
+            Check(CleanService.SetWidthZero(db,ids,ObjectId.Null)==2,"Both widths go to 0");
+            Check(CleanService.LineweightTargets(db,ids,ObjectId.Null,LineWeight.LineWeight000).Count==4&&CleanService.SetLineweight(db,ids,ObjectId.Null,LineWeight.LineWeight000)==4,"Lineweight 0.00 mm is set on all four");
+            using(var tr=db.TransactionManager.StartOpenCloseTransaction())
+            {
+                var all=ids.Select(id=>(Entity)tr.GetObject(id,OpenMode.ForRead)).ToList();
+                var pls=all.OfType<Polyline>().ToList();
+                Check(all.All(e=>e.LineWeight==LineWeight.LineWeight000),"Every object now has Lineweight 0.00 mm");
+                Check(Enumerable.Range(0,2).All(i=>pls[0].GetStartWidthAt(i)==0&&pls[0].GetEndWidthAt(i)==0&&pls[1].GetStartWidthAt(i)==0&&pls[1].GetEndWidthAt(i)==0)&&pls[2].GetStartWidthAt(0)==2,"Constant and tapered widths are 0; the dot keeps width 2");
+            }
+            Log("RESULT: PASS — width");
+        }
+        catch(System.Exception ex){Log("RESULT: FAIL width — "+ex.Message);}
     }
 
     // Block Editor scope: objects of the block being edited are processed; elsewhere they are reported as "nằm trong block".

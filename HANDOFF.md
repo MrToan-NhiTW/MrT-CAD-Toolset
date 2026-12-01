@@ -1,3 +1,11 @@
+# Bàn giao 2.0.3.3
+
+Cùng nhánh PR #7. Bộ cài **releases/MrT_CAD_Toolset_2.0.3.3_Setup.exe**, ProductCode `{2D221029-73F0-4C6A-9D60-85659312151D}`, SHA-256 **3AE78EC03A9879F3A0710A6EA7D4A94E2C561829A627251932923C7C77DF53DF**.
+
+- **Đổi tên thành Drawing Cleanup**: lệnh mới **MRTCLEAN** (MRTZ0PL vẫn chạy cùng lệnh), nút ribbon "Drawing Cleanup", cửa sổ "Mr.T Drawing Cleanup", báo cáo "Mr.T Drawing Cleanup — Kết quả". Nút "Làm sạch Z = 0" (MRTZ0, Z0Clean LISP) giữ nguyên.
+- **Bước 3 "Nét" có lựa chọn**: tích Lineweight rồi chọn ByLayer (mặc định) hoặc 0.00 mm (`DrawingCleanSettings.LineweightZero`); tích Global width → 0 (`WidthZero`, LWPOLYLINE và polyline 2D kiểu cũ, giữ chấm dài 0 có width). Xem trước đếm riêng từng lựa chọn (`DrawingCleanPreview`), báo cáo có dòng riêng. `CleanService.SetLineweight(target)`, `WidthTargets`, `SetWidthZero`.
+- **Kiểm tra**: build 0 FAIL; native clean PASS (thêm Lineweight 0.00 và width 0 với polyline thon, giữ chấm), native phòng PASS; đóng gói PASS (29 nút ribbon, MRTCLEAN có trong PackageContents, nhận 2.0.3.2 đang cài để thay).
+
 # Bàn giao 2.0.3.2
 
 Cùng nhánh PR #7. Bộ cài **releases/MrT_CAD_Toolset_2.0.3.2_Setup.exe**, ProductCode `{F078BF57-CD40-49BA-90E1-26C2B6DEDBF3}`, SHA-256 **FB525EB8D08C0D8A3F9A35C78EDC9E086AE123048AE25A4D52CD296D860A2C16**.

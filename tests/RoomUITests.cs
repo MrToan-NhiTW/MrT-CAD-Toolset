@@ -114,17 +114,23 @@ public static class RoomUITests
             card.Close();
         }
         // 2.0.3.0: MRTZ0PL clean-up window.
-        using(var clean=new DrawingCleanForm("mọi đối tượng (12)","Đưa về Z=0: LINE lệch Z 3","4 đối tượng có Lineweight riêng","Lượt đầu: 2 layer",new DrawingCleanSettings{Overkill=false}))
+        var cleanPreview=new DrawingCleanPreview{Scope="mọi đối tượng (12)",Flatten="Đưa về Z=0: LINE lệch Z 3",LineweightByLayer="4 khác ByLayer",LineweightZero="9 khác 0.00 mm",Width="2 polyline có width",Purge="Lượt đầu: 2 layer"};
+        using(var clean=new DrawingCleanForm(cleanPreview,new DrawingCleanSettings{Overkill=false}))
         {
             clean.ShowInTaskbar=false;clean.StartPosition=FormStartPosition.Manual;clean.Left=-20000;clean.Show();Application.DoEvents();
             var boxes=Controls<CheckBox>(clean).ToList();var apply=Buttons(clean).Single(b=>b.Text=="Áp dụng");
-            Check(boxes.Count==6&&boxes.Single(c=>c.Text.StartsWith("4. OVERKILL")).Checked==false&&boxes.Single(c=>c.Text.StartsWith("5. PURGE")).Checked&&boxes.Single(c=>c.Text.StartsWith("Giữ layer")).Checked,"Clean-up window shows five steps plus keep Mr.T, from the remembered choices");
-            foreach(var c in boxes.Where(c=>c.Text.Length>2&&Char.IsDigit(c.Text[0])))c.Checked=false;
+            var radios=Controls<RadioButton>(clean).ToList();var lw=boxes.Single(c=>c.Text.StartsWith("Lineweight"));var wd=boxes.Single(c=>c.Text.StartsWith("Global width"));
+            Check(clean.Text.Contains("Drawing Cleanup")&&boxes.Count==7&&boxes.Single(c=>c.Text.StartsWith("4. OVERKILL")).Checked==false&&boxes.Single(c=>c.Text.StartsWith("5. PURGE")).Checked&&boxes.Single(c=>c.Text.StartsWith("Giữ layer")).Checked&&lw.Checked&&!wd.Checked,"Drawing Cleanup shows the steps, step 3 with Lineweight and Global width, from the remembered choices");
+            Check(radios.Count==2&&radios.Single(r=>r.Text.StartsWith("ByLayer")).Checked&&Controls<Label>(clean).Any(l=>l.Text=="4 khác ByLayer"),"Lineweight defaults to ByLayer with its own preview count");
+            radios.Single(r=>r.Text.StartsWith("0.00")).Checked=true;
+            Check(Controls<Label>(clean).Any(l=>l.Text=="9 khác 0.00 mm"),"Choosing 0.00 mm shows the count for 0.00 mm");
+            lw.Checked=false;Check(radios.All(r=>!r.Enabled),"The Lineweight choices follow the Lineweight tick");
+            foreach(var c in boxes.Where(c=>c.Text.Length>2&&Char.IsDigit(c.Text[0])))c.Checked=false;wd.Checked=false;
             Check(!apply.Enabled&&!boxes.Single(c=>c.Text.StartsWith("Giữ layer")).Enabled,"Nothing to apply when every step is off; keep Mr.T follows PURGE");
-            boxes.Single(c=>c.Text.StartsWith("3. Lineweight")).Checked=true;apply.PerformClick();
-            Check(clean.DialogResult==DialogResult.OK&&clean.Settings.LineweightByLayer&&!clean.Settings.Purge&&!clean.Settings.Flatten,"Apply returns the chosen steps");
+            lw.Checked=true;wd.Checked=true;apply.PerformClick();
+            Check(clean.DialogResult==DialogResult.OK&&clean.Settings.LineweightByLayer&&clean.Settings.LineweightZero&&clean.Settings.WidthZero&&!clean.Settings.Purge&&!clean.Settings.Flatten,"Apply returns the chosen steps, Lineweight 0.00 mm and Global width 0");
         }
-        using(var blocked=new DrawingCleanForm("block «NEN»","x","y","z",new DrawingCleanSettings(),"PURGE tắt khi đang ở Block Editor."))
+        using(var blocked=new DrawingCleanForm(new DrawingCleanPreview{Scope="block «NEN»",Flatten="x",LineweightByLayer="y",LineweightZero="y0",Width="w",Purge="z",PurgeBlocked="PURGE tắt khi đang ở Block Editor."},new DrawingCleanSettings()))
         {
             blocked.ShowInTaskbar=false;blocked.StartPosition=FormStartPosition.Manual;blocked.Left=-20000;blocked.Show();Application.DoEvents();
             var purgeBox=Controls<CheckBox>(blocked).Single(c=>c.Text.StartsWith("5. PURGE"));Buttons(blocked).Single(x=>x.Text=="Áp dụng").PerformClick();

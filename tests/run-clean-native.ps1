@@ -9,7 +9,7 @@ $dll=(Join-Path $root 'bin\CleanNativeRuntime.dll').Replace('\','/')
 # profile and its SECURELOAD are not touched.
 $bin=(Join-Path $root 'bin').Replace('\','/')
 Remove-Item -LiteralPath (Join-Path $root 'bin\CleanNative.txt') -ErrorAction SilentlyContinue
-[IO.File]::WriteAllLines($scr,@(('(setvar "TRUSTEDPATHS" "'+$bin+'")'),'_NETLOAD',('"'+$dll+'"'),'MRTCLEANSETUP','MRTCLEANRUN','_.UNDO','1','MRTCLEANUNDOCHECK','MRTCLEANBLOCK','_QUIT','_Y'),[Text.Encoding]::ASCII)
+[IO.File]::WriteAllLines($scr,@(('(setvar "TRUSTEDPATHS" "'+$bin+'")'),'_NETLOAD',('"'+$dll+'"'),'MRTCLEANSETUP','MRTCLEANRUN','_.UNDO','1','MRTCLEANUNDOCHECK','MRTCLEANBLOCK','MRTCLEANWIDTH','_QUIT','_Y'),[Text.Encoding]::ASCII)
 $psi=New-Object Diagnostics.ProcessStartInfo
 $psi.FileName='C:\Program Files\Autodesk\AutoCAD 2024\accoreconsole.exe'
 $psi.Arguments='/s "'+$scr+'" /l en-US /isolate MrTClean2030 "'+$sandbox+'"'
@@ -19,4 +19,4 @@ $proc=[Diagnostics.Process]::Start($psi);$out=$proc.StandardOutput.ReadToEndAsyn
 if(!$proc.WaitForExit(150000)){$proc.Kill();$proc.WaitForExit();Write-Output 'Native fixture timed out.'}
 $log=$out.Result+[Environment]::NewLine+$err.Result
 [IO.File]::WriteAllText((Join-Path $root 'evidence\clean-native-console.txt'),$log,[Text.UTF8Encoding]::new($true))
-if(($log -match 'RESULT: PASS — clean') -and ($log -match 'RESULT: PASS — after') -and ($log -match 'RESULT: PASS UNDO') -and ($log -match 'RESULT: PASS — block') -and -not ($log -match 'RESULT: FAIL')){Write-Output 'Native clean fixture: PASS (Z=0, Lineweight, OVERKILL, PURGE, UNDO and Block Editor scope)'}elseif($log -match 'registry keys|current profile'){Write-Output 'Native clean fixture could not start: AutoCAD profile/registry initialization failed.'}else{Write-Output ('Native clean fixture did not pass; exit code '+$proc.ExitCode)}
+if(($log -match 'RESULT: PASS — clean') -and ($log -match 'RESULT: PASS — after') -and ($log -match 'RESULT: PASS UNDO') -and ($log -match 'RESULT: PASS — block') -and ($log -match 'RESULT: PASS — width') -and -not ($log -match 'RESULT: FAIL')){Write-Output 'Native clean fixture: PASS (Z=0, Lineweight, OVERKILL, PURGE, UNDO, Block Editor scope, Lineweight 0.00 and width 0)'}elseif($log -match 'registry keys|current profile'){Write-Output 'Native clean fixture could not start: AutoCAD profile/registry initialization failed.'}else{Write-Output ('Native clean fixture did not pass; exit code '+$proc.ExitCode)}

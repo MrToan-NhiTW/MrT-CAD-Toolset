@@ -5,7 +5,7 @@ using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.Geometry;
 namespace MedGas2024.Engine
 {
-    // MRTZ0PL: put linear pipe geometry on Z=0 and optionally turn LINEs into LWPOLYLINEs.
+    // Drawing Cleanup (MRTCLEAN / MRTZ0PL): put linear pipe geometry on Z=0 and optionally turn LINEs into LWPOLYLINEs.
     // Lines whose two ends had different Z looked joined in plan but were skew in 3D, so
     // JOIN/OSNAP/direction tools failed or snapped to the wrong place. Everything here works
     // on WCS XY: points are projected straight down (X,Y kept, Z dropped).

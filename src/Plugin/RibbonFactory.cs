@@ -46,7 +46,7 @@ namespace MedGas2024.Plugin
             geometry.Items.Add(Stack(
                 Small("Tách tại điểm","MRTBREAK","Chọn đường rồi chỉ định một điểm tách bằng BREAKATPOINT của AutoCAD.",command),
                 Small("Làm sạch Z = 0","MRTZ0","Quét và xác nhận trước khi đưa về Z=0; theo Z0Clean của Mr.Toan-NhiTW.",command),
-                Small("Z=0 + Polyline","MRTZ0PL","Làm sạch bản vẽ: LINE/polyline về Z=0, đổi LINE → polyline giữ handle, Lineweight về ByLayer, OVERKILL và PURGE All (giữ chuẩn Mr.T); chọn từng bước, có xem trước, một UNDO.",command)));
+                Small("Drawing Cleanup","MRTCLEAN","Drawing Cleanup (MRTCLEAN): Z=0 · LINE → polyline giữ handle · Lineweight ByLayer hoặc 0.00 mm · Global width 0 · OVERKILL · PURGE All (giữ chuẩn Mr.T). Chọn từng bước, có xem trước, báo cáo kết quả, một UNDO. Trong Block Editor: làm trên block đang sửa.",command)));
             geometry.Items.Add(Stack(
                 Small("Kiểm tra Layer block","MRTBLOCKLAY","Quét Layer block mẫu và pick block mẹ cùng đối tượng ngoài.",command),
                 Small("Dồn Layer block","MRTBLOCKMERGE","Dồn Layer thành phần block thường với xem trước phạm vi định nghĩa dùng chung.",command)));
