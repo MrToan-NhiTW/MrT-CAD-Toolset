@@ -18,7 +18,7 @@ namespace MedGas2024.UI
         public DrawingCleanReportForm(string scope,IList<Row> rows,IList<string> notes)
         {
             UiTheme.Attach(this);
-            Text="Mr.T Kết quả làm sạch bản vẽ | 2.0.3.1";Font=UiStyle.Body();StartPosition=FormStartPosition.CenterParent;
+            Text="Mr.T Kết quả làm sạch bản vẽ | 2.0.3.2";Font=UiStyle.Body();StartPosition=FormStartPosition.CenterParent;
             FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;MinimizeBox=false;ShowInTaskbar=false;ClientSize=new Size(720,560);
             var root=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=3,Padding=new Padding(16,12,16,12)};
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));root.RowStyles.Add(new RowStyle(SizeType.Percent,100));root.RowStyles.Add(new RowStyle(SizeType.AutoSize));

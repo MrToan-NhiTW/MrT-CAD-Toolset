@@ -192,9 +192,13 @@ namespace MedGas2024.Engine
         static bool Dot(Entity e)
         {
             var pl=e as Polyline;if(pl==null)return false;
-            bool wide=pl.ConstantWidth>0||Enumerable.Range(0,pl.NumberOfVertices).Any(i=>pl.GetStartWidthAt(i)>0||pl.GetEndWidthAt(i)>0);
-            if(!wide)return false;
-            try{return pl.Length<=1e-9;}catch(Autodesk.AutoCAD.Runtime.Exception){return false;}
+            // Per-vertex widths only: ConstantWidth throws eInvalidInput when the widths vary.
+            try
+            {
+                bool wide=Enumerable.Range(0,pl.NumberOfVertices).Any(i=>pl.GetStartWidthAt(i)>0||pl.GetEndWidthAt(i)>0);
+                return wide&&pl.Length<=1e-9;
+            }
+            catch(Autodesk.AutoCAD.Runtime.Exception){return false;}
         }
         static bool ZeroLength(Entity e)
         {

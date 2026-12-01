@@ -10,7 +10,7 @@ using MedGas2024.Core;
 using MedGas2024.Engine;
 using CoreApp=Autodesk.AutoCAD.ApplicationServices.Core.Application;
 [assembly:CommandClass(typeof(CleanNativeRuntime))]
-// MRTZ0PL clean-up (2.0.3.0) in AutoCAD Core Console: Z=0 + LINE→polyline, Lineweight ByLayer,
+// MRTZ0PL clean-up (from 2.0.3.0) in AutoCAD Core Console: Z=0 + LINE→polyline, Lineweight ByLayer,
 // OVERKILL, PURGE keeping the Mr.T standard, all undone by one UNDO.
 public static class CleanNativeRuntime
 {
@@ -67,9 +67,10 @@ public static class CleanNativeRuntime
                 var pl=new Polyline();pl.AddVertexAt(0,new Point2d(0,100),0,0,0);pl.AddVertexAt(1,new Point2d(100,100),0,0,0);pl.Elevation=3;
                 add(pl).LineWeight=LineWeight.LineWeight030;
                 var dot=new Polyline();dot.AddVertexAt(0,new Point2d(300,0),0,0,0);dot.AddVertexAt(1,new Point2d(300,0),0,0,0);dot.ConstantWidth=2;add(dot); // a visible dot, kept
+                var taper=new Polyline();taper.AddVertexAt(0,new Point2d(0,200),0,0,5);taper.AddVertexAt(1,new Point2d(100,200),0,5,0);add(taper); // varying widths: ConstantWidth throws eInvalidInput
                 tr.Commit();
             }
-            Check(Model(db).Length==8,"Fixture has 8 objects in model space");
+            Check(Model(db).Length==9,"Fixture has 9 objects in model space");
             Log("SETUP OK");
         }
         catch(System.Exception ex){Log("RESULT: FAIL setup — "+ex.Message);}
@@ -114,7 +115,7 @@ public static class CleanNativeRuntime
                 Check(!all.OfType<Line>().Any(),"No LINE left: all became polylines");
                 Check(all.OfType<Polyline>().All(p=>Math.Abs(p.Elevation)<1e-9),"Polylines sit on Z=0");
                 Check(all.All(e=>e.LineWeight==LineWeight.ByLayer),"Every object has Lineweight ByLayer");
-                Check(all.OfType<Polyline>().Count()==4,"Duplicate removed, zero-length line purged, width dot kept: 4 polylines left ("+all.OfType<Polyline>().Count()+")");
+                Check(all.OfType<Polyline>().Count()==5,"Duplicate removed, zero-length line purged, width dot and tapered polyline kept: 5 polylines left ("+all.OfType<Polyline>().Count()+")");
                 Check(all.OfType<DBText>().Count()==1,"Empty text purged, real text kept");
             }
             Check(!Has(db,tr=>db.LayerTableId,"Unused A")&&!Has(db,tr=>db.BlockTableId,"UNUSED_BLK")&&!Has(db,tr=>db.TextStyleTableId,"UnusedStyle")&&!Has(db,tr=>db.RegAppTableId,"OLD_TEST_APP"),
@@ -130,7 +131,7 @@ public static class CleanNativeRuntime
         var db=HostApplicationServices.WorkingDatabase;
         try
         {
-            Check(Count<Line>(db)==4&&Model(db).Length==8,"UNDO brings back the 4 lines and all 8 objects ("+Count<Line>(db)+" / "+Model(db).Length+")");
+            Check(Count<Line>(db)==4&&Model(db).Length==9,"UNDO brings back the 4 lines and all 9 objects ("+Count<Line>(db)+" / "+Model(db).Length+")");
             Check(Has(db,tr=>db.LayerTableId,"Unused A")&&Has(db,tr=>db.BlockTableId,"UNUSED_BLK")&&Has(db,tr=>db.RegAppTableId,"OLD_TEST_APP"),"UNDO brings back purged definitions");
             using(var tr=db.TransactionManager.StartOpenCloseTransaction())
                 Check(Model(db).Select(id=>(Entity)tr.GetObject(id,OpenMode.ForRead)).Count(e=>e.LineWeight!=LineWeight.ByLayer)==3,"UNDO restores the Lineweights");

@@ -1,3 +1,12 @@
+# Bàn giao 2.0.3.2
+
+Cùng nhánh PR #7. Bộ cài **releases/MrT_CAD_Toolset_2.0.3.2_Setup.exe**, ProductCode `{F078BF57-CD40-49BA-90E1-26C2B6DEDBF3}`, SHA-256 **FB525EB8D08C0D8A3F9A35C78EDC9E086AE123048AE25A4D52CD296D860A2C16**.
+
+- **eInvalidInput khi chạy MRTZ0PL** (người dùng báo trên xref-01. MB tang ham.dwg): `Polyline.ConstantWidth` ném eInvalidInput khi polyline có width thay đổi theo đỉnh; `CleanService.Dot` gọi nó ở bước xem trước PURGE. Nay chỉ đọc width từng đỉnh, có chặn lỗi. Fixture native thêm polyline thon (0→5→0).
+- **Thông báo lỗi ghi rõ bước** ("Lỗi ở bước xem trước PURGE: …"), chi tiết ngăn xếp ở dòng lệnh; log vẫn ở %LOCALAPPDATA%\MrT\CADToolset\Logs.
+- **LINE do OVERKILL tạo ra** khi gộp nét được đổi tiếp thành polyline khi bật bước 2; đối tượng mới của OVERKILL được đưa vào phạm vi các bước sau.
+- **Kiểm tra**: build 0 FAIL; native clean/phòng PASS; đóng gói PASS (nhận 2.0.3.1 đang cài để thay). Bản sao tầng hầm (53.406 đối tượng): 42.714 LINE → polyline (3,4 s), OVERKILL bỏ 1.474 (gồm 64 kích thước trùng), tạo 121 LINE → đổi tiếp, PURGE 9 Regapp + 64 block kích thước + 95 nét dài 0; không còn LINE.
+
 # Bàn giao 2.0.3.1
 
 Cùng nhánh PR #7. Bộ cài **releases/MrT_CAD_Toolset_2.0.3.1_Setup.exe**, ProductCode `{B86DAFB1-1AF4-4BA0-BA43-B29213DCE9BF}`, SHA-256 **632860E87305AAA78F930251BCDE1FCF55BA36B3CC451184EEC510DD6EEE75F0**.

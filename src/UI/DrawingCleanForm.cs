@@ -21,7 +21,7 @@ namespace MedGas2024.UI
         public DrawingCleanForm(string scope,string flattenSummary,string lineweightSummary,string purgeSummary,DrawingCleanSettings initial,string purgeBlocked)
         {
             UiTheme.Attach(this);Settings=(initial??new DrawingCleanSettings()).Copy();
-            Text="Mr.T Làm sạch bản vẽ (Z=0 + Polyline) | 2.0.3.1";Font=UiStyle.Body();StartPosition=FormStartPosition.CenterParent;
+            Text="Mr.T Làm sạch bản vẽ (Z=0 + Polyline) | 2.0.3.2";Font=UiStyle.Body();StartPosition=FormStartPosition.CenterParent;
             FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;MinimizeBox=false;ShowInTaskbar=false;ClientSize=new Size(680,640);
             var root=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=3,Padding=new Padding(16,12,16,12)};
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));root.RowStyles.Add(new RowStyle(SizeType.Percent,100));root.RowStyles.Add(new RowStyle(SizeType.AutoSize));

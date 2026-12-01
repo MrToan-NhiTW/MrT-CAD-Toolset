@@ -20,7 +20,7 @@ namespace MedGas2024.Plugin
         [CommandMethod("MRTZ0PL",CommandFlags.Modal|CommandFlags.UsePickSet)]
         public void FlattenToPolylines()
         {
-            var doc=AcApp.DocumentManager.MdiActiveDocument;if(doc==null)return;
+            var doc=AcApp.DocumentManager.MdiActiveDocument;if(doc==null)return;string stage="chuẩn bị";
             try
             {
                 var db=doc.Database;
@@ -50,9 +50,9 @@ namespace MedGas2024.Plugin
                 }
                 string scope=(whole?"mọi đối tượng trong ":"đối tượng đã chọn trong ")+where+" — "+ids.Length+" đối tượng";
                 var settingsPath=DrawingCleanSettings.DefaultPath;var settings=DrawingCleanSettings.Load(settingsPath);
-                var plan=FlattenService.Inspect(db,ids,editing);
-                var weights=CleanService.LineweightTargets(db,ids,editing);
-                var purge=purgeBlocked==null?CleanService.InspectPurge(db,settings.KeepMrT):null;
+                stage="xem trước Z=0";var plan=FlattenService.Inspect(db,ids,editing);
+                stage="xem trước Lineweight";var weights=CleanService.LineweightTargets(db,ids,editing);
+                stage="xem trước PURGE";var purge=purgeBlocked==null?CleanService.InspectPurge(db,settings.KeepMrT):null;stage="chọn bước";
                 string weightText=weights.Count==0?"Mọi đối tượng trong phạm vi đã để Lineweight ByLayer.":weights.Count+" đối tượng có Lineweight riêng sẽ về ByLayer (Layer quyết định độ dày nét). Bỏ qua Layer khóa.";
                 using(var form=new DrawingCleanForm(scope,plan.Summary(false),weightText,purge==null?"":"Lượt đầu: "+purge.Summary(),settings,purgeBlocked))
                 {
@@ -64,7 +64,7 @@ namespace MedGas2024.Plugin
                 {
                     if(settings.Flatten||settings.ToPolyline)
                     {
-                        var again=FlattenService.Inspect(db,ids,editing);
+                        stage="Z=0 / LINE → polyline";var again=FlattenService.Inspect(db,ids,editing);
                         if(again.Changes(true)!=plan.Changes(true))throw new InvalidOperationException("Bản vẽ đã đổi sau xem trước; chạy lại MRTZ0PL.");
                         var work=again;
                         if(!settings.Flatten){work=new FlattenPlan();work.FlatLines.AddRange(again.FlatLines);}
@@ -88,24 +88,35 @@ namespace MedGas2024.Plugin
                     }
                     if(settings.LineweightByLayer)
                     {
-                        int n=CleanService.SetLineweightByLayer(db,ids,editing);
+                        stage="Lineweight → ByLayer";int n=CleanService.SetLineweightByLayer(db,ids,editing);
                         rows.Add(new DrawingCleanReportForm.Row("Lineweight → ByLayer",n==0?"Mọi đối tượng đã ByLayer.":"Đã đổi "+n+" đối tượng.",null,n>0));
                     }
                     if(settings.Overkill)
                     {
-                        if(whole)ids=SpaceIds(db,space);
+                        stage="OVERKILL";if(whole)ids=SpaceIds(db,space);
+                        var beforeOverkill=new HashSet<ObjectId>(SpaceIds(db,space));
                         int n=CleanService.Overkill(doc,ids,editing);
-                        rows.Add(new DrawingCleanReportForm.Row("OVERKILL",n==0?"Không có đối tượng trùng / chồng.":"Đã xóa hoặc gộp "+n+" đối tượng.",null,n>0));
+                        // OVERKILL may write merged pieces as new objects (often LINE): keep them in scope.
+                        var created=SpaceIds(db,space).Where(id=>!beforeOverkill.Contains(id)).ToArray();
+                        ids=ids.Where(id=>!id.IsErased).Concat(created).ToArray();
+                        string again=null;
+                        if(settings.ToPolyline&&created.Length>0)
+                        {
+                            stage="LINE → polyline sau OVERKILL";var fresh=FlattenService.Inspect(db,created,editing);
+                            var lines=new FlattenPlan();lines.FlatLines.AddRange(fresh.FlatLines);
+                            if(lines.FlatLines.Count>0){Dictionary<ObjectId,ObjectId[]> map;FlattenService.Apply(db,lines,true,out map);again="OVERKILL tạo "+lines.FlatLines.Count+" LINE mới khi gộp; đã đổi tiếp thành polyline.";}
+                        }
+                        rows.Add(new DrawingCleanReportForm.Row("OVERKILL",n==0?"Không có đối tượng trùng / chồng.":"Đã xóa hoặc gộp "+n+" đối tượng.",again,n>0));
                     }
                     if(purgeBlocked!=null)rows.Add(new DrawingCleanReportForm.Row("PURGE","Không chạy.",purgeBlocked,false,true));
                     else if(settings.Purge)
                     {
-                        var done=CleanService.Purge(db,settings.KeepMrT);int total=done.Removed+done.ZeroLength+done.EmptyText;
+                        stage="PURGE";var done=CleanService.Purge(db,settings.KeepMrT);int total=done.Removed+done.ZeroLength+done.EmptyText;
                         rows.Add(new DrawingCleanReportForm.Row("PURGE",total==0?"Không còn gì để xóa.":"Đã xóa: "+done.Summary()+".",settings.KeepMrT?"Giữ layer, linetype, block, kiểu chữ chuẩn Mr.T chưa dùng.":null,total>0));
                     }
                 }
                 // What is still left in the scope, so a step that changed nothing is easy to understand.
-                var left=FlattenService.Inspect(db,whole?SpaceIds(db,space):ids.Where(id=>!id.IsErased).ToArray(),editing);
+                stage="báo cáo";var left=FlattenService.Inspect(db,whole?SpaceIds(db,space):ids.Where(id=>!id.IsErased).ToArray(),editing);
                 int leftLines=left.Lines.Count+left.FlatLines.Count,leftRaised=left.Lines.Count+left.Polylines.Count+left.Polylines2d.Count+left.Polylines3d.Count;
                 rows.Add(new DrawingCleanReportForm.Row("Còn lại trong phạm vi",leftLines+" LINE; "+leftRaised+" đường lệch Z.",
                     left.Skipped.Count>0?left.Skipped.Count+" đường nằm trong block, Layer khóa hoặc không chiếu được.":null,false,leftRaised>0||left.Skipped.Count>0));
@@ -116,7 +127,13 @@ namespace MedGas2024.Plugin
                 doc.Editor.WriteMessage("\nMr.T làm sạch bản vẽ: "+String.Join("; ",rows.Select(r=>r.Step+": "+r.Result))+"\n");
                 using(var report=new DrawingCleanReportForm(scope,rows,notes))AcApp.ShowModalDialog(report);
             }
-            catch(System.Exception ex){Report(doc,ex);}
+            catch(System.Exception ex)
+            {
+                // Name the step: a bare "eInvalidInput" does not say where it stopped. Steps already
+                // applied in this run are undone with the command (one UNDO).
+                doc.Editor.WriteMessage("\nMr.T Z=0 + Polyline lỗi ở bước "+stage+": "+ex+"\n");
+                Report(doc,new InvalidOperationException("Lỗi ở bước "+stage+": "+ex.Message+Environment.NewLine+"Chi tiết ghi ở dòng lệnh (F2). Các bước trước đó trong lần chạy này có thể đã áp dụng: dùng UNDO nếu cần.",ex));
+            }
         }
         static ObjectId[] SpaceIds(Database db,ObjectId space)
         {
