@@ -41,27 +41,30 @@ namespace MedGas2024.Engine
     {
         const string KindBlock="block",KindLayer="layer",KindLinetype="linetype",KindTextStyle="kiểu chữ",KindDimStyle="kiểu kích thước",
             KindRegApp="Regapp",KindGroup="group rỗng",KindMline="kiểu Mline",KindTable="kiểu bảng",KindLeader="kiểu Multileader",KindMaterial="vật liệu";
-        static bool Usable(Transaction tr,Entity e)
+        // editing: the block definition open in the Block Editor, whose objects may be changed too.
+        static bool Usable(Transaction tr,Entity e,ObjectId editing)
         {
             var owner=tr.GetObject(e.OwnerId,OpenMode.ForRead) as BlockTableRecord;
-            if(owner==null||!owner.IsLayout)return false;
+            if(owner==null||(!owner.IsLayout&&(editing.IsNull||owner.ObjectId!=editing)))return false;
             var layer=(LayerTableRecord)tr.GetObject(e.LayerId,OpenMode.ForRead);
             return !layer.IsLocked&&!layer.IsDependent;
         }
 
         // ---------- Lineweight → ByLayer ----------
-        public static List<ObjectId> LineweightTargets(Database db,IEnumerable<ObjectId> ids)
+        public static List<ObjectId> LineweightTargets(Database db,IEnumerable<ObjectId> ids){return LineweightTargets(db,ids,ObjectId.Null);}
+        public static List<ObjectId> LineweightTargets(Database db,IEnumerable<ObjectId> ids,ObjectId editing)
         {
             var list=new List<ObjectId>();
             using(var tr=db.TransactionManager.StartOpenCloseTransaction())
                 foreach(var id in ids.Where(x=>!x.IsNull&&x.IsValid&&!x.IsErased).Distinct())
                 {
                     var e=tr.GetObject(id,OpenMode.ForRead) as Entity;
-                    if(e!=null&&e.LineWeight!=LineWeight.ByLayer&&Usable(tr,e))list.Add(id);
+                    if(e!=null&&e.LineWeight!=LineWeight.ByLayer&&Usable(tr,e,editing))list.Add(id);
                 }
             return list;
         }
-        public static int SetLineweightByLayer(Database db,IEnumerable<ObjectId> ids)
+        public static int SetLineweightByLayer(Database db,IEnumerable<ObjectId> ids){return SetLineweightByLayer(db,ids,ObjectId.Null);}
+        public static int SetLineweightByLayer(Database db,IEnumerable<ObjectId> ids,ObjectId editing)
         {
             int n=0;
             using(var tr=db.TransactionManager.StartTransaction())
@@ -69,7 +72,7 @@ namespace MedGas2024.Engine
                 foreach(var id in ids.Where(x=>!x.IsNull&&x.IsValid&&!x.IsErased).Distinct())
                 {
                     var e=tr.GetObject(id,OpenMode.ForRead) as Entity;
-                    if(e==null||e.LineWeight==LineWeight.ByLayer||!Usable(tr,e))continue;
+                    if(e==null||e.LineWeight==LineWeight.ByLayer||!Usable(tr,e,editing))continue;
                     e.UpgradeOpen();e.LineWeight=LineWeight.ByLayer;n++;
                 }
                 tr.Commit();
@@ -81,14 +84,15 @@ namespace MedGas2024.Engine
         // Runs AutoCAD's own -OVERKILL on the objects (its current options: tolerance, ignored
         // properties...). Returns how many of them it erased (duplicates and merged overlaps).
         // Must be called from a document command, outside any open transaction.
-        public static int Overkill(Document doc,IEnumerable<ObjectId> ids)
+        public static int Overkill(Document doc,IEnumerable<ObjectId> ids){return Overkill(doc,ids,ObjectId.Null);}
+        public static int Overkill(Document doc,IEnumerable<ObjectId> ids,ObjectId editing)
         {
             var db=doc.Database;var live=new List<ObjectId>();
             using(var tr=db.TransactionManager.StartOpenCloseTransaction())
                 foreach(var id in ids.Where(x=>!x.IsNull&&x.IsValid&&!x.IsErased).Distinct())
                 {
                     var e=tr.GetObject(id,OpenMode.ForRead) as Entity;
-                    if(e!=null&&Usable(tr,e)&&!Dot(e))live.Add(id);
+                    if(e!=null&&Usable(tr,e,editing)&&!Dot(e))live.Add(id);
                 }
             if(live.Count<2)return 0;
             var echo=CoreApp.GetSystemVariable("CMDECHO");

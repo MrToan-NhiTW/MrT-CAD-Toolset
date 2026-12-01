@@ -138,4 +138,39 @@ public static class CleanNativeRuntime
         }
         catch(System.Exception ex){Log("RESULT: FAIL UNDO — "+ex.Message);}
     }
+
+    // Block Editor scope: objects of the block being edited are processed; elsewhere they are reported as "nằm trong block".
+    [CommandMethod("MRTCLEANBLOCK",CommandFlags.Modal)]public static void BlockScope()
+    {
+        var db=HostApplicationServices.WorkingDatabase;
+        try
+        {
+            ObjectId block;var inside=new List<ObjectId>();
+            using(var tr=db.TransactionManager.StartTransaction())
+            {
+                var bt=(BlockTable)tr.GetObject(db.BlockTableId,OpenMode.ForWrite);
+                var b=new BlockTableRecord{Name="NEN_TEST"};block=bt.Add(b);tr.AddNewlyCreatedDBObject(b,true);
+                foreach(var z in new[]{3.0,0.0})
+                {
+                    var l=new Line(new Point3d(0,z*10,z),new Point3d(50,z*10,z));l.SetDatabaseDefaults(db);l.LineWeight=LineWeight.LineWeight050;inside.Add(b.AppendEntity(l));tr.AddNewlyCreatedDBObject(l,true);
+                }
+                var ms=(BlockTableRecord)tr.GetObject(SymbolUtilityServices.GetBlockModelSpaceId(db),OpenMode.ForWrite);
+                var insert=new BlockReference(Point3d.Origin,block);insert.SetDatabaseDefaults(db);ms.AppendEntity(insert);tr.AddNewlyCreatedDBObject(insert,true);
+                tr.Commit();
+            }
+            var outside=FlattenService.Inspect(db,inside);
+            Check(outside.Changes(true)==0&&outside.Skipped.Count==2&&outside.Skipped.All(x=>x.EndsWith("nằm trong block")),"Outside the Block Editor, lines in a block are reported, not changed");
+            var plan=FlattenService.Inspect(db,inside,block);
+            Check(plan.Lines.Count==1&&plan.FlatLines.Count==1&&plan.Skipped.Count==0,"In the Block Editor scope both lines of the block are taken");
+            Dictionary<ObjectId,ObjectId[]> map;Check(FlattenService.Apply(db,plan,true,out map)==2,"Both lines become polylines on Z=0");
+            Check(CleanService.LineweightTargets(db,inside).Count==0&&CleanService.SetLineweightByLayer(db,inside,block)==2,"Lineweight inside the edited block goes ByLayer only in that scope");
+            using(var tr=db.TransactionManager.StartOpenCloseTransaction())
+            {
+                var parts=((BlockTableRecord)tr.GetObject(block,OpenMode.ForRead)).Cast<ObjectId>().Select(id=>(Entity)tr.GetObject(id,OpenMode.ForRead)).ToList();
+                Check(parts.Count==2&&parts.All(e=>e is Polyline&&Math.Abs(((Polyline)e).Elevation)<1e-9&&e.LineWeight==LineWeight.ByLayer)&&inside.All(id=>!id.IsErased),"The block now holds two flat ByLayer polylines with the original handles");
+            }
+            Log("RESULT: PASS — block");
+        }
+        catch(System.Exception ex){Log("RESULT: FAIL block — "+ex.Message);}
+    }
 }

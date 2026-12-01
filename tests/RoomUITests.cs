@@ -124,6 +124,19 @@ public static class RoomUITests
             boxes.Single(c=>c.Text.StartsWith("3. Lineweight")).Checked=true;apply.PerformClick();
             Check(clean.DialogResult==DialogResult.OK&&clean.Settings.LineweightByLayer&&!clean.Settings.Purge&&!clean.Settings.Flatten,"Apply returns the chosen steps");
         }
+        using(var blocked=new DrawingCleanForm("block «NEN»","x","y","z",new DrawingCleanSettings(),"PURGE tắt khi đang ở Block Editor."))
+        {
+            blocked.ShowInTaskbar=false;blocked.StartPosition=FormStartPosition.Manual;blocked.Left=-20000;blocked.Show();Application.DoEvents();
+            var purgeBox=Controls<CheckBox>(blocked).Single(c=>c.Text.StartsWith("5. PURGE"));Buttons(blocked).Single(x=>x.Text=="Áp dụng").PerformClick();
+            Check(!purgeBox.Enabled&&!purgeBox.Checked&&Controls<Label>(blocked).Any(l=>l.Text.Contains("Block Editor"))&&blocked.Settings.Purge,"In the Block Editor PURGE is off for this run, with the reason, and the remembered choice is kept");
+        }
+        var reportRows=new List<DrawingCleanReportForm.Row>{new DrawingCleanReportForm.Row("Z=0 + LINE → polyline","Không có đường nào cần đổi.","",false),new DrawingCleanReportForm.Row("Bỏ qua","96 đường không đổi.","96 × nằm trong block",false,true)};
+        using(var report=new DrawingCleanReportForm("mọi đối tượng",reportRows,new[]{"Dùng UNDO để hoàn tác toàn bộ."}))
+        {
+            report.ShowInTaskbar=false;report.StartPosition=FormStartPosition.Manual;report.Left=-20000;report.Show();Application.DoEvents();
+            var labels=Controls<Label>(report).Select(l=>l.Text).ToList();
+            Check(labels.Any(t=>t.Contains("Không có đường nào cần đổi"))&&labels.Any(t=>t.Contains("96 × nằm trong block"))&&report.Text2.Contains("Bỏ qua: 96 đường")&&Buttons(report).Any(x=>x.Text=="Sao chép"),"The result report lists every step, why nothing changed, and can be copied");
+        }
         Check(DrawingCleanSettings.IsMrT("Mr.T Tên phòng")&&DrawingCleanSettings.IsMrT("Mr.T_PHONG")&&DrawingCleanSettings.IsMrT("MrT_OXY")&&!DrawingCleanSettings.IsMrT("A-WALL")&&!DrawingCleanSettings.IsMrT("Metro"),"Mr.T standard names are recognised for PURGE");
         var cleanPath=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"MrT-clean-"+Guid.NewGuid().ToString("N")+".json");
         try{new DrawingCleanSettings{Purge=false,KeepMrT=false}.Save(cleanPath);var cs=DrawingCleanSettings.Load(cleanPath);Check(!cs.Purge&&!cs.KeepMrT&&cs.Flatten&&DrawingCleanSettings.Load(cleanPath+".none").Purge,"Clean-up choices are remembered; missing file gives defaults");}

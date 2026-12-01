@@ -58,7 +58,9 @@ namespace MedGas2024.Engine
             }
             return null;
         }
-        public static FlattenPlan Inspect(Database db,IEnumerable<ObjectId> ids)
+        public static FlattenPlan Inspect(Database db,IEnumerable<ObjectId> ids){return Inspect(db,ids,ObjectId.Null);}
+        // editing: the block definition open in the Block Editor; its own objects are processed too.
+        public static FlattenPlan Inspect(Database db,IEnumerable<ObjectId> ids,ObjectId editing)
         {
             var plan=new FlattenPlan();
             using(var tr=db.TransactionManager.StartOpenCloseTransaction())
@@ -68,7 +70,7 @@ namespace MedGas2024.Engine
                 if(!(e is Line||e is Polyline||e is Polyline3d||e is Polyline2d))continue;
                 var owner=tr.GetObject(e.OwnerId,OpenMode.ForRead) as BlockTableRecord;var layer=(LayerTableRecord)tr.GetObject(e.LayerId,OpenMode.ForRead);
                 string tag=id.Handle+": ";
-                if(owner==null||!owner.IsLayout){plan.Skipped.Add(tag+"nằm trong block");continue;}
+                if(owner==null||(!owner.IsLayout&&(editing.IsNull||owner.ObjectId!=editing))){plan.Skipped.Add(tag+"nằm trong block");continue;}
                 if(layer.IsLocked||layer.IsDependent){plan.Skipped.Add(tag+"Layer khóa/Xref");continue;}
                 var line=e as Line;
                 if(line!=null)

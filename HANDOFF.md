@@ -1,3 +1,12 @@
+# Bàn giao 2.0.3.1
+
+Cùng nhánh PR #7. Bộ cài **releases/MrT_CAD_Toolset_2.0.3.1_Setup.exe**, ProductCode `{B86DAFB1-1AF4-4BA0-BA43-B29213DCE9BF}`, SHA-256 **632860E87305AAA78F930251BCDE1FCF55BA36B3CC451184EEC510DD6EEE75F0**.
+
+- **Lỗi nút ribbon "Z=0 + Polyline"**: `RibbonCommandHandler` chỉ chuyển các lệnh trong danh sách cố định, thiếu MRTZ0PL nên bấm nút không làm gì và không báo gì (lỗi có từ 2.0.1.6). Nay mọi nút do `RibbonFactory.Button/Small` tạo tự đăng ký lệnh (`RibbonCommandHandler.Register`); PackagingTests kiểm tra mọi nút ribbon đều đăng ký và có CommandMethod/defun tương ứng.
+- **Block Editor**: khi BLOCKEDITOR=1, MRTZ0PL lấy block đang sửa (`db.CurrentSpaceId`) làm phạm vi; `FlattenService.Inspect` và `CleanService` nhận tham số `editing` để xử lý đối tượng của block đó. PURGE tắt khi ở Block Editor hoặc REFEDIT (giữ lựa chọn đã nhớ). Ngoài Block Editor, đường trong block vẫn bị bỏ qua và báo lý do.
+- **Báo cáo kết quả** (`DrawingCleanReportForm`): luôn hiện sau khi chạy, từng bước đã đổi bao nhiêu, đường bỏ qua và lý do, còn lại bao nhiêu LINE/đường lệch Z, ghi chú BSAVE khi ở Block Editor, nút Sao chép; dòng lệnh cũng ghi tóm tắt; hủy giữa chừng cũng báo ở dòng lệnh.
+- **Kiểm tra**: build 0 FAIL; native clean PASS (thêm phạm vi block đang sửa), native phòng PASS, đóng gói PASS (29 nút ribbon). `packaging/test-ribbon.ps1` (RibbonTests độc lập) đã hỏng từ trước vì RibbonFactory cần AutoCAD chạy thật; không dùng. Chưa thử Block Editor thật (Core Console không có BEDIT): OVERKILL trong Block Editor chưa kiểm.
+
 # Bàn giao 2.0.3.0
 
 Cùng nhánh PR #7. Bộ cài **releases/MrT_CAD_Toolset_2.0.3.0_Setup.exe**, ProductCode `{3A22C14F-FFAD-4456-8370-73DC74AC5070}`, SHA-256 **6B2D4D9E7A621F135FF2EFEF5E92A91E3DEB6A6D5B5C096EB6AFF6CB46A14BA1**.

@@ -16,9 +16,12 @@ namespace MedGas2024.UI
         static Label Hint(string text){return new Label{Text=text,AutoSize=true,MaximumSize=new Size(600,0),ForeColor=UiTheme.Muted,Margin=new Padding(22,0,0,4)};}
 
         public DrawingCleanForm(string scope,string flattenSummary,string lineweightSummary,string purgeSummary,DrawingCleanSettings initial)
+            :this(scope,flattenSummary,lineweightSummary,purgeSummary,initial,null){}
+        // purgeBlocked: why PURGE cannot run now (Block Editor, REFEDIT); the remembered choice is kept.
+        public DrawingCleanForm(string scope,string flattenSummary,string lineweightSummary,string purgeSummary,DrawingCleanSettings initial,string purgeBlocked)
         {
             UiTheme.Attach(this);Settings=(initial??new DrawingCleanSettings()).Copy();
-            Text="Mr.T Làm sạch bản vẽ (Z=0 + Polyline) | 2.0.3.0";Font=UiStyle.Body();StartPosition=FormStartPosition.CenterParent;
+            Text="Mr.T Làm sạch bản vẽ (Z=0 + Polyline) | 2.0.3.1";Font=UiStyle.Body();StartPosition=FormStartPosition.CenterParent;
             FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;MinimizeBox=false;ShowInTaskbar=false;ClientSize=new Size(680,640);
             var root=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=3,Padding=new Padding(16,12,16,12)};
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));root.RowStyles.Add(new RowStyle(SizeType.Percent,100));root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
@@ -36,7 +39,8 @@ namespace MedGas2024.UI
                 polyline,Hint("LINE đã phẳng và LINE vừa đưa về Z=0 thành LWPOLYLINE; không nối đường (dùng MRTJOIN sau)."),
                 lineweight,Hint(lineweightSummary),
                 overkill,Hint("Chạy lệnh OVERKILL của AutoCAD trên mọi đối tượng trong phạm vi, theo tùy chọn OVERKILL đang đặt (dung sai, thuộc tính bỏ qua). Bỏ qua Layer khóa."),
-                purge,keep,Hint(purgeSummary+". Lặp lại đến khi hết (PURGE lồng nhau), gồm Regapps, đối tượng dài 0 và chữ rỗng.")});
+                purge,keep,Hint(purgeBlocked??(purgeSummary+". Lặp lại đến khi hết (PURGE lồng nhau), gồm Regapps, đối tượng dài 0 và chữ rỗng."))});
+            if(purgeBlocked!=null){purge.Checked=false;purge.Enabled=false;}
             root.Controls.Add(steps,0,1);
             var buttons=new FlowLayoutPanel{FlowDirection=FlowDirection.RightToLeft,AutoSize=true,Dock=DockStyle.Fill,Margin=new Padding(0,8,0,0)};
             var cancel=new Button{Text="Hủy",AutoSize=true,DialogResult=DialogResult.Cancel};
@@ -44,11 +48,12 @@ namespace MedGas2024.UI
             var note=new Label{Text="Một lệnh UNDO hoàn tác toàn bộ.",AutoSize=true,ForeColor=UiTheme.Muted,Margin=new Padding(0,8,12,0)};
             buttons.Controls.Add(cancel);buttons.Controls.Add(ok);buttons.Controls.Add(note);root.Controls.Add(buttons,0,2);
             AcceptButton=ok;CancelButton=cancel;
+            bool rememberedPurge=Settings.Purge;
             EventHandler sync=delegate{keep.Enabled=purge.Checked;ok.Enabled=flatten.Checked||polyline.Checked||lineweight.Checked||overkill.Checked||purge.Checked;};
             foreach(var c in new[]{flatten,polyline,lineweight,overkill,purge})c.CheckedChanged+=sync;sync(null,EventArgs.Empty);
             ok.Click+=delegate{
                 Settings.Flatten=flatten.Checked;Settings.ToPolyline=polyline.Checked;Settings.LineweightByLayer=lineweight.Checked;
-                Settings.Overkill=overkill.Checked;Settings.Purge=purge.Checked;Settings.KeepMrT=keep.Checked;DialogResult=DialogResult.OK;};
+                Settings.Overkill=overkill.Checked;Settings.Purge=purgeBlocked!=null?rememberedPurge:purge.Checked;Settings.KeepMrT=keep.Checked;DialogResult=DialogResult.OK;};
         }
     }
 }

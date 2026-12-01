@@ -74,11 +74,11 @@ namespace MedGas2024.Plugin
         private static RibbonPanelSource Panel(string title){return new RibbonPanelSource{Title=title};}
         private static RibbonButton Button(string title,string name,string hint,ICommand command)
         {
-            return new RibbonButton{Id="MRT_"+name,Text=title,ShowText=true,ShowImage=false,Size=RibbonItemSize.Large,Orientation=System.Windows.Controls.Orientation.Vertical,ToolTip=hint,CommandParameter=name,CommandHandler=command};
+            return new RibbonButton{Id="MRT_"+name,Text=title,ShowText=true,ShowImage=false,Size=RibbonItemSize.Large,Orientation=System.Windows.Controls.Orientation.Vertical,ToolTip=hint,CommandParameter=RibbonCommandHandler.Register(name),CommandHandler=command};
         }
         private static RibbonButton Small(string title,string name,string hint,ICommand command)
         {
-            return new RibbonButton{Id="MRT_"+name,Text=title,ShowText=true,ShowImage=false,Size=RibbonItemSize.Standard,Orientation=System.Windows.Controls.Orientation.Horizontal,ToolTip=hint,CommandParameter=name,CommandHandler=command};
+            return new RibbonButton{Id="MRT_"+name,Text=title,ShowText=true,ShowImage=false,Size=RibbonItemSize.Standard,Orientation=System.Windows.Controls.Orientation.Horizontal,ToolTip=hint,CommandParameter=RibbonCommandHandler.Register(name),CommandHandler=command};
         }
         // One column of up to three small buttons.
         private static RibbonRowPanel Stack(params RibbonButton[] buttons)
