@@ -67,7 +67,8 @@ namespace MedGas2024.UI
                 case "PipePickerForm":case "PickModeForm":return "pick";
                 case "ScaleForm":return "fit";
                 case "ColorGroupForm":return "color";
-                case "RoomForm":case "RoomReviewForm":return "room";
+                case "RoomForm":case "RoomReviewForm":case "RoomManagerForm":return "room";
+                case "RoomInfoForm":return "inspect";
                 case "AliasForm":return "keyboard";
                 case "BlockTargetDialog":return "block";
                 case "BatchReviewForm":case "LabelReviewForm":return "inspect";

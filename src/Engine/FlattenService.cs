@@ -5,7 +5,7 @@ using Autodesk.AutoCAD.DatabaseServices;
 using Autodesk.AutoCAD.Geometry;
 namespace MedGas2024.Engine
 {
-    // MRTZ0PL: put linear pipe geometry on Z=0 and optionally turn LINEs into LWPOLYLINEs.
+    // Drawing Cleanup (MRTCLEAN / MRTZ0PL): put linear pipe geometry on Z=0 and optionally turn LINEs into LWPOLYLINEs.
     // Lines whose two ends had different Z looked joined in plan but were skew in 3D, so
     // JOIN/OSNAP/direction tools failed or snapped to the wrong place. Everything here works
     // on WCS XY: points are projected straight down (X,Y kept, Z dropped).
@@ -58,7 +58,9 @@ namespace MedGas2024.Engine
             }
             return null;
         }
-        public static FlattenPlan Inspect(Database db,IEnumerable<ObjectId> ids)
+        public static FlattenPlan Inspect(Database db,IEnumerable<ObjectId> ids){return Inspect(db,ids,ObjectId.Null);}
+        // editing: the block definition open in the Block Editor; its own objects are processed too.
+        public static FlattenPlan Inspect(Database db,IEnumerable<ObjectId> ids,ObjectId editing)
         {
             var plan=new FlattenPlan();
             using(var tr=db.TransactionManager.StartOpenCloseTransaction())
@@ -68,7 +70,7 @@ namespace MedGas2024.Engine
                 if(!(e is Line||e is Polyline||e is Polyline3d||e is Polyline2d))continue;
                 var owner=tr.GetObject(e.OwnerId,OpenMode.ForRead) as BlockTableRecord;var layer=(LayerTableRecord)tr.GetObject(e.LayerId,OpenMode.ForRead);
                 string tag=id.Handle+": ";
-                if(owner==null||!owner.IsLayout){plan.Skipped.Add(tag+"nằm trong block");continue;}
+                if(owner==null||(!owner.IsLayout&&(editing.IsNull||owner.ObjectId!=editing))){plan.Skipped.Add(tag+"nằm trong block");continue;}
                 if(layer.IsLocked||layer.IsDependent){plan.Skipped.Add(tag+"Layer khóa/Xref");continue;}
                 var line=e as Line;
                 if(line!=null)
@@ -117,11 +119,14 @@ namespace MedGas2024.Engine
             to.SetPropertiesFrom(from);
             using(var data=from.XData){if(data!=null)using(var copy=new ResultBuffer(data.AsArray()))to.XData=copy;}
         }
-        // HandOverTo keeps the original ObjectId/handle, so legend tables, isolate sessions
-        // and anything else that remembers the pipe by handle keep pointing at it.
+        // The new polyline takes over the original ObjectId/handle (SwapIdWith; HandOverTo is refused
+        // inside a transaction), so legend tables, isolate sessions and anything else that remembers
+        // the pipe by handle keep pointing at it. XData and the extension dictionary move with it.
         static void Replace(Transaction tr,Entity old,Polyline fresh)
         {
-            fresh.SetPropertiesFrom(old);old.UpgradeOpen();old.HandOverTo(fresh,true,true);tr.AddNewlyCreatedDBObject(fresh,true);old.Dispose();
+            fresh.SetPropertiesFrom(old);
+            var owner=(BlockTableRecord)tr.GetObject(old.OwnerId,OpenMode.ForWrite);owner.AppendEntity(fresh);tr.AddNewlyCreatedDBObject(fresh,true);
+            if(!old.IsWriteEnabled)old.UpgradeOpen();old.SwapIdWith(fresh.ObjectId,true,true);old.Erase();
         }
         // Old-style 2D/3D polylines own vertex sub-objects, so they are not handed over:
         // the new LWPOLYLINE is appended to the same space and the original is erased.

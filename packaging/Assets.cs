@@ -5,13 +5,15 @@ using System.Drawing.Imaging;
 using System.IO;
 public static class Assets
 {
-    static readonly string[] Keys={"mrttablemask","mrtfont","mrtfontall","mrtfontcheck","mrtjoin","mrtz0","mrtz0scan","mrtbreak","mrtaliases","mrttools","mrtpipe","mrtscale","mrtr0","mrtsel","mrtiso","mrtuniso","mrthelp","mrtsellayer","mrtalignr","mrtview","mrtisoadd","mrtblocklay","mrtblockmerge","mrtlegend","mrtlegedit","mrtlegsync","mrtrooms","mrtdensity","mrtz0pl"};
+    static readonly string[] Keys={"mrttablemask","mrtfont","mrtfontall","mrtfontcheck","mrtjoin","mrtz0","mrtz0scan","mrtbreak","mrtaliases","mrttools","mrtpipe","mrtscale","mrtr0","mrtsel","mrtiso","mrtuniso","mrthelp","mrtsellayer","mrtalignr","mrtview","mrtisoadd","mrtblocklay","mrtblockmerge","mrtlegend","mrtlegedit","mrtlegsync","mrtrooms","mrtdensity","mrtz0pl","mrtclean","mrtroomlist","mrtroominfo"};
     static Color Blue(bool light){return ColorTranslator.FromHtml(light?"#0067A4":"#67C5FF");} static Color Green(bool light){return ColorTranslator.FromHtml(light?"#007A4A":"#74DDA5");} static Color Yellow(bool light){return ColorTranslator.FromHtml(light?"#996300":"#FFCC67");} static Color Purple(bool light){return ColorTranslator.FromHtml(light?"#71419B":"#D4A6FF");} static Color Orange(bool light){return ColorTranslator.FromHtml(light?"#A85100":"#FFB77A");}
     static void Line(Graphics g,Color c,float width,params float[] a){using(var p=new Pen(c,width){StartCap=LineCap.Round,EndCap=LineCap.Round,LineJoin=LineJoin.Round})for(int i=0;i+3<a.Length;i+=2)g.DrawLine(p,a[i],a[i+1],a[i+2],a[i+3]);}
     static void Box(Graphics g,Color c,float x,float y,float w,float h,float thickness=1.3f){using(var p=new Pen(c,thickness))g.DrawRectangle(p,x,y,w,h);}
     static void Circle(Graphics g,Color c,float x,float y,float r,bool fill=false){using(var p=new Pen(c,1.7f))using(var b=new SolidBrush(c)){if(fill)g.FillEllipse(b,x-r,y-r,2*r,2*r);else g.DrawEllipse(p,x-r,y-r,2*r,2*r);}}
     static void Arrow(Graphics g,Color c,float x,float y,float dx,float dy){float xx=x+dx,yy=y+dy;Line(g,c,1.6f,x,y,xx,yy);double a=Math.Atan2(dy,dx);Line(g,c,1.6f,xx,yy,xx+(float)(4*Math.Cos(a+2.5)),yy+(float)(4*Math.Sin(a+2.5)));Line(g,c,1.6f,xx,yy,xx+(float)(4*Math.Cos(a-2.5)),yy+(float)(4*Math.Sin(a-2.5)));}
     static void Text(Graphics g,Color c,string s,float x,float y,float size){using(var f=new Font("Segoe UI",size,FontStyle.Bold,GraphicsUnit.Pixel))using(var b=new SolidBrush(c))g.DrawString(s,f,b,x,y,StringFormat.GenericTypographic);}
+    // Four-point sparkle.
+    static void Star(Graphics g,Color c,float x,float y,float r){var pts=new PointF[8];for(int i=0;i<8;i++){double a=i*Math.PI/4-Math.PI/2;float rr=i%2==0?r:r*0.3f;pts[i]=new PointF(x+(float)(rr*Math.Cos(a)),y+(float)(rr*Math.Sin(a)));}using(var b=new SolidBrush(c))g.FillPolygon(b,pts);}
     static void Plus(Graphics g,Color c,float x,float y,bool light){Circle(g,c,x,y,4.8f,true);Color cut=light?Color.White:Color.FromArgb(255,33,43,54);Line(g,cut,1.25f,x-2.8f,y,x+2.8f,y);Line(g,cut,1.25f,x,y-2.8f,x,y+2.8f);}
     static void Draw(Graphics g,string k,bool light){
         var ink=ColorTranslator.FromHtml(light?"#253241":"#E8EDF4");var blue=Blue(light);var green=Green(light);var yellow=Yellow(light);var purple=Purple(light);var orange=Orange(light);
@@ -46,6 +48,16 @@ public static class Assets
             Line(g,yellow,1.4f,9,6,9,13);Line(g,yellow,1.4f,23,6,23,13);Arrow(g,yellow,16,9.5f,6.5f,0);Arrow(g,yellow,16,9.5f,-6.5f,0);break;
         // Slanted 3D line dropped onto the plane and becoming one polyline.
         case "mrtz0pl":Line(g,ink,1.3f,3,27,29,27);Line(g,orange,1.8f,4,6,14,13);Arrow(g,orange,9,12,0,9);Line(g,green,2.6f,4,23,15,23,24,17);Circle(g,green,15,23,1.8f,true);break;
+        // Drawing Cleanup: a broom sweeping the drawing plane (Z=0 line) clean, with sparkles.
+        case "mrtclean":
+            Line(g,ink,1.4f,3,28.5f,29,28.5f);
+            Line(g,orange,2.4f,28,3,17,15);
+            using(var b=new SolidBrush(green))g.FillPolygon(b,new[]{new PointF(13.5f,13.5f),new PointF(20,19.5f),new PointF(15.5f,26.5f),new PointF(5,24.5f)});
+            Line(g,light?Color.White:Color.FromArgb(255,33,43,54),1.1f,9.5f,24.8f,15.2f,18.2f);Line(g,light?Color.White:Color.FromArgb(255,33,43,54),1.1f,13,25.8f,17.4f,20.4f);
+            Line(g,ink,2.2f,12.8f,13,20.6f,20);
+            Star(g,yellow,7,7,4.6f);Star(g,blue,25.5f,21.5f,3.2f);break;
+        case "mrtroomlist":Box(g,ink,3,4,26,24);for(int i=0;i<3;i++){Circle(g,orange,8,10+i*7,1.6f,true);Line(g,ink,1.6f,12,10+i*7,25,10+i*7);}break;
+        case "mrtroominfo":using(var p=new Pen(ink,1.6f)){g.DrawArc(p,4,6,10,10,90,180);g.DrawArc(p,18,6,10,10,270,180);g.DrawLine(p,9,6,23,6);g.DrawLine(p,9,16,23,16);}Circle(g,blue,22,23,6.5f,true);Text(g,light?Color.White:Color.FromArgb(255,33,43,54),"i",19.6f,16.5f,11);break;
         case "mrtrooms":Box(g,ink,4,5,24,22);Line(g,orange,2,9,12,23,12);Line(g,orange,2,9,17,23,17);Line(g,ink,1.5f,9,22,18,22);break;
         }
     }

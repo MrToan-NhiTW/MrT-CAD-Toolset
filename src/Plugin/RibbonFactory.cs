@@ -46,7 +46,7 @@ namespace MedGas2024.Plugin
             geometry.Items.Add(Stack(
                 Small("Tách tại điểm","MRTBREAK","Chọn đường rồi chỉ định một điểm tách bằng BREAKATPOINT của AutoCAD.",command),
                 Small("Làm sạch Z = 0","MRTZ0","Quét và xác nhận trước khi đưa về Z=0; theo Z0Clean của Mr.Toan-NhiTW.",command),
-                Small("Z=0 + Polyline","MRTZ0PL","Đưa LINE/polyline (cả 3D, lật pháp tuyến) về Z=0 và tùy chọn đổi LINE → polyline giữ handle; có xem trước.",command)));
+                Small("Drawing Cleanup","MRTCLEAN","Drawing Cleanup (MRTCLEAN): Z=0 · LINE → polyline giữ handle · Lineweight ByLayer hoặc 0.00 mm · Global width 0 · OVERKILL · PURGE All (giữ chuẩn Mr.T). Chọn từng bước, có xem trước, báo cáo kết quả, một UNDO. Trong Block Editor: làm trên block đang sửa.",command)));
             geometry.Items.Add(Stack(
                 Small("Kiểm tra Layer block","MRTBLOCKLAY","Quét Layer block mẫu và pick block mẹ cùng đối tượng ngoài.",command),
                 Small("Dồn Layer block","MRTBLOCKMERGE","Dồn Layer thành phần block thường với xem trước phạm vi định nghĩa dùng chung.",command)));
@@ -61,6 +61,9 @@ namespace MedGas2024.Plugin
                 Small("Sửa bảng","MRTLEGEDIT","Chọn bảng Mr.T đã chèn để đổi font, thêm hàng và sắp lại bố cục.",command),
                 Small("Đồng bộ mẫu ống","MRTLEGSYNC","Cập nhật nét ống trong các bảng Mr.T theo ống nguồn, giữ tỷ lệ và độ rộng mẫu; có xem trước.",command)));
             legend.Items.Add(Button("Tên phòng\ncũ / mới","MRTROOMS","Chọn danh sách Excel, gắn tên phòng và chuyển hàng loạt theo ID gốc; có xem trước.",command));
+            legend.Items.Add(Stack(
+                Small("Quản lý phòng","MRTROOMLIST","Xem và sửa các block tên phòng đã đặt: tên, thuộc tính, Text height, khung, nền che, màu; sửa hàng loạt; xuất/nhập Excel hiện trạng.",command),
+                Small("Xem ID phòng","MRTROOMINFO","Chọn một tên phòng để xem ID, tên cũ, tên mới, trạng thái và các thuộc tính.",command)));
             var utility=Panel("Tiện ích");
             utility.Items.Add(Stack(
                 Small("Phím tắt (alias)","MRTALIASES","Quản lý alias, ví dụ 6 + Enter gọi MRTJOIN; hỏi trước khi thay alias cũ.",command),
@@ -71,11 +74,11 @@ namespace MedGas2024.Plugin
         private static RibbonPanelSource Panel(string title){return new RibbonPanelSource{Title=title};}
         private static RibbonButton Button(string title,string name,string hint,ICommand command)
         {
-            return new RibbonButton{Id="MRT_"+name,Text=title,ShowText=true,ShowImage=false,Size=RibbonItemSize.Large,Orientation=System.Windows.Controls.Orientation.Vertical,ToolTip=hint,CommandParameter=name,CommandHandler=command};
+            return new RibbonButton{Id="MRT_"+name,Text=title,ShowText=true,ShowImage=false,Size=RibbonItemSize.Large,Orientation=System.Windows.Controls.Orientation.Vertical,ToolTip=hint,CommandParameter=RibbonCommandHandler.Register(name),CommandHandler=command};
         }
         private static RibbonButton Small(string title,string name,string hint,ICommand command)
         {
-            return new RibbonButton{Id="MRT_"+name,Text=title,ShowText=true,ShowImage=false,Size=RibbonItemSize.Standard,Orientation=System.Windows.Controls.Orientation.Horizontal,ToolTip=hint,CommandParameter=name,CommandHandler=command};
+            return new RibbonButton{Id="MRT_"+name,Text=title,ShowText=true,ShowImage=false,Size=RibbonItemSize.Standard,Orientation=System.Windows.Controls.Orientation.Horizontal,ToolTip=hint,CommandParameter=RibbonCommandHandler.Register(name),CommandHandler=command};
         }
         // One column of up to three small buttons.
         private static RibbonRowPanel Stack(params RibbonButton[] buttons)
