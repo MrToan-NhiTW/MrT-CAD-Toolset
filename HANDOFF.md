@@ -1,3 +1,12 @@
+# Bàn giao 2.0.3.0
+
+Cùng nhánh PR #7. Bộ cài **releases/MrT_CAD_Toolset_2.0.3.0_Setup.exe**, ProductCode `{3A22C14F-FFAD-4456-8370-73DC74AC5070}`, SHA-256 **6B2D4D9E7A621F135FF2EFEF5E92A91E3DEB6A6D5B5C096EB6AFF6CB46A14BA1**.
+
+- **Làm sạch bản vẽ trong MRTZ0PL** (Z=0 + Polyline): cửa sổ `DrawingCleanForm` chọn 5 bước, nhớ ở `clean-settings.json` (`DrawingCleanSettings`): Z=0, LINE → polyline, Lineweight đối tượng → ByLayer, OVERKILL, PURGE All. Phạm vi: mọi đối tượng trong không gian hiện tại hoặc tự chọn (không còn lọc chỉ LINE/polyline). Cả lệnh là một UNDO (đã kiểm tra trong Core Console, kể cả OVERKILL lồng).
+- **`CleanService`** (Engine): `SetLineweightByLayer`; `Overkill` gọi `-OVERKILL` của AutoCAD (AcPurge.crx, có trong Core Console) qua `Editor.Command`, theo tùy chọn OVERKILL người dùng đang đặt, bỏ Layer khóa và chấm (polyline dài 0 có width); `Purge` dùng `Database.Purge` lặp đến khi hết: block, layer, linetype, kiểu chữ, kiểu kích thước, Regapp, kiểu Mline/bảng/Multileader, vật liệu, group rỗng, đối tượng dài 0 và chữ rỗng (trừ block ẩn *T/*D/*U, Xref, Layer khóa, chấm). Giữ tên chứa "Mr.T" hoặc bắt đầu "MrT" khi bật "Giữ chuẩn Mr.T" (mặc định).
+- **Sửa lỗi cũ**: đổi LINE → polyline dùng `HandOverTo`, bị AutoCAD từ chối trong transaction (eInvalidContext) nên bước này trước đây không chạy được; nay dùng `SwapIdWith`, vẫn giữ handle (có kiểm tra native).
+- **Kiểm tra**: build 0 FAIL; native clean PASS (Z=0, Lineweight, OVERKILL, PURGE lồng, giữ Mr.T, giữ chấm, UNDO), native phòng PASS, đóng gói PASS. Bản sao tầng 4 (1.014 đối tượng): 154 đường về Z=0/polyline, OVERKILL bỏ 12, PURGE 1.374 block không dùng + 42 Regapp + 30 layer…, 96 LINE dài 0 trong block "Nền tầng A4"; file 9,2 MB → 2,9 MB; ảnh in toàn bản vẽ trước/sau khác 8 điểm ảnh; 102 block phòng còn nguyên. Chưa thử trong AutoCAD thật; ribbon chỉ đổi tooltip, chưa chạy lại kiểm tra ribbon.
+
 # Bàn giao 2.0.2.9
 
 Cùng nhánh PR #7. Bộ cài **releases/MrT_CAD_Toolset_2.0.2.9_Setup.exe**, ProductCode `{EB8AD663-5F6D-416A-841D-898CCF46CC01}`, SHA-256 **8A0552DC8D3B5FE3354FACC73247C4668E2DC05D6B4223DB70EB1DABA2AB15C0**.

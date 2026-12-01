@@ -113,6 +113,21 @@ public static class RoomUITests
             Check(Buttons(card).Any(b=>b.Text.StartsWith("Sửa trong Quản lý phòng")&&b.Enabled&&b.DialogResult==DialogResult.Yes)&&info.Summary().Contains("Mã gốc: 402"),"Room info offers the manager and a copyable summary");
             card.Close();
         }
+        // 2.0.3.0: MRTZ0PL clean-up window.
+        using(var clean=new DrawingCleanForm("mọi đối tượng (12)","Đưa về Z=0: LINE lệch Z 3","4 đối tượng có Lineweight riêng","Lượt đầu: 2 layer",new DrawingCleanSettings{Overkill=false}))
+        {
+            clean.ShowInTaskbar=false;clean.StartPosition=FormStartPosition.Manual;clean.Left=-20000;clean.Show();Application.DoEvents();
+            var boxes=Controls<CheckBox>(clean).ToList();var apply=Buttons(clean).Single(b=>b.Text=="Áp dụng");
+            Check(boxes.Count==6&&boxes.Single(c=>c.Text.StartsWith("4. OVERKILL")).Checked==false&&boxes.Single(c=>c.Text.StartsWith("5. PURGE")).Checked&&boxes.Single(c=>c.Text.StartsWith("Giữ layer")).Checked,"Clean-up window shows five steps plus keep Mr.T, from the remembered choices");
+            foreach(var c in boxes.Where(c=>c.Text.Length>2&&Char.IsDigit(c.Text[0])))c.Checked=false;
+            Check(!apply.Enabled&&!boxes.Single(c=>c.Text.StartsWith("Giữ layer")).Enabled,"Nothing to apply when every step is off; keep Mr.T follows PURGE");
+            boxes.Single(c=>c.Text.StartsWith("3. Lineweight")).Checked=true;apply.PerformClick();
+            Check(clean.DialogResult==DialogResult.OK&&clean.Settings.LineweightByLayer&&!clean.Settings.Purge&&!clean.Settings.Flatten,"Apply returns the chosen steps");
+        }
+        Check(DrawingCleanSettings.IsMrT("Mr.T Tên phòng")&&DrawingCleanSettings.IsMrT("Mr.T_PHONG")&&DrawingCleanSettings.IsMrT("MrT_OXY")&&!DrawingCleanSettings.IsMrT("A-WALL")&&!DrawingCleanSettings.IsMrT("Metro"),"Mr.T standard names are recognised for PURGE");
+        var cleanPath=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"MrT-clean-"+Guid.NewGuid().ToString("N")+".json");
+        try{new DrawingCleanSettings{Purge=false,KeepMrT=false}.Save(cleanPath);var cs=DrawingCleanSettings.Load(cleanPath);Check(!cs.Purge&&!cs.KeepMrT&&cs.Flatten&&DrawingCleanSettings.Load(cleanPath+".none").Purge,"Clean-up choices are remembered; missing file gives defaults");}
+        finally{System.IO.File.Delete(cleanPath);}
         var choices=new RoomReviewChoices();int rebuilt=0;
         var firstRows=new List<RoomReviewRow>{new RoomReviewRow{Handle="1/2",Id="510",Current="510",NewName="610",Status="Chữ trong block dùng chung — bật «Tạo nhãn riêng» để áp dụng"},
             new RoomReviewRow{Handle="3",Id="511",Current="511",Status="Thiếu ánh xạ"}};

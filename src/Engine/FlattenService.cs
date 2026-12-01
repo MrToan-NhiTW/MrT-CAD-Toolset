@@ -117,11 +117,14 @@ namespace MedGas2024.Engine
             to.SetPropertiesFrom(from);
             using(var data=from.XData){if(data!=null)using(var copy=new ResultBuffer(data.AsArray()))to.XData=copy;}
         }
-        // HandOverTo keeps the original ObjectId/handle, so legend tables, isolate sessions
-        // and anything else that remembers the pipe by handle keep pointing at it.
+        // The new polyline takes over the original ObjectId/handle (SwapIdWith; HandOverTo is refused
+        // inside a transaction), so legend tables, isolate sessions and anything else that remembers
+        // the pipe by handle keep pointing at it. XData and the extension dictionary move with it.
         static void Replace(Transaction tr,Entity old,Polyline fresh)
         {
-            fresh.SetPropertiesFrom(old);old.UpgradeOpen();old.HandOverTo(fresh,true,true);tr.AddNewlyCreatedDBObject(fresh,true);old.Dispose();
+            fresh.SetPropertiesFrom(old);
+            var owner=(BlockTableRecord)tr.GetObject(old.OwnerId,OpenMode.ForWrite);owner.AppendEntity(fresh);tr.AddNewlyCreatedDBObject(fresh,true);
+            if(!old.IsWriteEnabled)old.UpgradeOpen();old.SwapIdWith(fresh.ObjectId,true,true);old.Erase();
         }
         // Old-style 2D/3D polylines own vertex sub-objects, so they are not handed over:
         // the new LWPOLYLINE is appended to the same space and the original is erased.
