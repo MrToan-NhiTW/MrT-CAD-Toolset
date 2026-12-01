@@ -20,7 +20,7 @@ namespace MedGas2024.UI
         public DrawingCleanForm(DrawingCleanPreview preview,DrawingCleanSettings initial)
         {
             UiTheme.Attach(this);Settings=(initial??new DrawingCleanSettings()).Copy();preview=preview??new DrawingCleanPreview();
-            Text="Mr.T Drawing Cleanup | 2.0.3.3";Font=UiStyle.Body();StartPosition=FormStartPosition.CenterParent;
+            Text="Mr.T Drawing Cleanup | 2.0.3.4";Font=UiStyle.Body();StartPosition=FormStartPosition.CenterParent;
             FormBorderStyle=FormBorderStyle.FixedDialog;MaximizeBox=false;MinimizeBox=false;ShowInTaskbar=false;ClientSize=new Size(700,700);
             var root=new TableLayoutPanel{Dock=DockStyle.Fill,ColumnCount=1,RowCount=3,Padding=new Padding(16,12,16,12)};
             root.RowStyles.Add(new RowStyle(SizeType.AutoSize));root.RowStyles.Add(new RowStyle(SizeType.Percent,100));root.RowStyles.Add(new RowStyle(SizeType.AutoSize));

@@ -1,3 +1,11 @@
+# Bàn giao 2.0.3.4
+
+Cùng nhánh PR #7. Bộ cài **releases/MrT_CAD_Toolset_2.0.3.4_Setup.exe**, ProductCode `{EC692DA4-AE37-4651-BEAB-31A7ADC85402}`, SHA-256 **3316D00E29B9E263EF330D953FE8B61ADA6E8C81FEBF9AC27E2D743114F25020**.
+
+- **Biểu tượng Drawing Cleanup** (`mrtclean`, vẽ trong `packaging/Assets.cs`): chổi (cán cam, đầu chổi xanh lá, đai mực) quét trên đường nền Z=0, tia lấp lánh vàng và xanh; 16/32 px, giao diện sáng và tối, cùng bảng màu các nút khác.
+- **Kiểm tra đóng gói mới**: mọi nút ribbon có đủ 4 ảnh (16/32, sáng/tối) trong bundle, nên nút mới thiếu biểu tượng sẽ bị phát hiện.
+- **Kiểm tra**: build 0 FAIL; native clean PASS; đóng gói PASS (147 file, nhận 2.0.3.3 đang cài để thay).
+
 # Bàn giao 2.0.3.3
 
 Cùng nhánh PR #7. Bộ cài **releases/MrT_CAD_Toolset_2.0.3.3_Setup.exe**, ProductCode `{2D221029-73F0-4C6A-9D60-85659312151D}`, SHA-256 **3AE78EC03A9879F3A0710A6EA7D4A94E2C561829A627251932923C7C77DF53DF**.
